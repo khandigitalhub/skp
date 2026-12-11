@@ -59,7 +59,7 @@ const buyer = { cookie: null, csrf: null, phone: '01712345678', password: 'Buyer
 before(async () => {
   const boot = bootstrap();
   assert.ok(boot, 'bootstrap runs');
-  server = createApp().listen(0, '127.0.0.1');
+  server = createApp().listen(0, '0.0.0.0');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 
