@@ -534,6 +534,19 @@ function seedDemoContent() {
   if (get('SELECT 1 AS ok FROM products WHERE is_demo=1 LIMIT 1')) return;
 
   const cat = (module, slug) => get('SELECT id FROM categories WHERE module_key=? AND slug=?', module, slug)?.id || null;
+  // Demo listings and services need an owner row; this account cannot be logged
+  // into (random secret) and is only referenced by is_demo content.
+  let demoOwner = get("SELECT id FROM users WHERE phone='01700000099'");
+  if (!demoOwner) {
+    const ownerId = run(
+      `INSERT INTO users(phone,password_hash,full_name,country,language,status,user_code)
+       VALUES('01700000099',?,'SKP Demo Provider','BD','bn','active','SKP-DEMO-OWNER')`,
+      hashPassword(crypto.randomBytes(24).toString('hex'))
+    ).lastInsertRowid;
+    run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'service_provider')", ownerId);
+    run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'lister')", ownerId);
+    demoOwner = { id: ownerId };
+  }
 
   const demoProducts = [
     ['Wireless Headphones', 'Noise-cancelling over-ear headphones', 199000, 149000, 25, 'mobile-accessories', '/assets/product-headphones.svg'],
@@ -566,8 +579,9 @@ function seedDemoContent() {
   ];
   for (const [title, desc, price, slug, image] of demoServices) {
     run(
-      `INSERT INTO services(title,description,starting_price,category_id,image_url,images,status,is_demo,rating,rating_count)
-       VALUES(?,?,?,?,?,?, 'active', 1, 4.6, 9)`,
+      `INSERT INTO services(provider_id,title,description,starting_price,category_id,image_url,images,status,is_demo,rating,rating_count)
+       VALUES(?,?,?,?,?,?,?, 'active', 1, 4.6, 9)`,
+      demoOwner.id,
       title,
       desc,
       price,
@@ -587,7 +601,7 @@ function seedDemoContent() {
       `INSERT INTO listings(listing_no,owner_id,category_id,title,description,condition,asking_price,location,images,status,is_demo)
        VALUES(?,?,?,?,?,?,?,?,?, 'active', 1)`,
       `DEMO-${1001 + index}`,
-      null,
+      demoOwner.id,
       cat('buy_sell', slug),
       title,
       desc,
