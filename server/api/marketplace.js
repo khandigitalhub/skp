@@ -33,14 +33,15 @@ marketplaceRouter.post('/bookings', requireAuth, (req, res) => {
   const requestedAt = str(req.body?.requested_at, { max: 40, field: 'requested_at', required: true });
   if (!/^\d{4}-\d{2}-\d{2}/.test(requestedAt)) throw new HttpError(400, 'invalid_date');
   const id = run(
-    `INSERT INTO bookings(booking_no, customer_id, service_id, provider_id, requested_at, address_snapshot, description, photo_url, quoted_price, status)
-     VALUES(?,?,?,?,?,?,?,?,?,'requested')`,
+    `INSERT INTO bookings(booking_no, customer_id, service_id, provider_id, requested_at, address_snapshot, location_id, description, photo_url, quoted_price, status)
+     VALUES(?,?,?,?,?,?,?,?,?,?,'requested')`,
     orderNumber('BKG'),
     req.user.id,
     service.id,
     service.provider_id,
     requestedAt,
     JSON.stringify({ address }),
+    str(req.body?.location_id, { max: 64 }) || service.location_id || null,
     str(req.body?.description, { max: 1000 }) || '',
     str(req.body?.photo_url, { max: 500 }) || null,
     service.starting_price
