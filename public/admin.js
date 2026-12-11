@@ -396,6 +396,64 @@ function renderLogin(message, needsSetup = false) {
   );
 }
 
+/* First-run setup: the very first admin account, created once and then locked. */
+function renderSetup() {
+  const root = document.getElementById('adminApp');
+  const name = h('input', { type: 'text', placeholder: L('আপনার নাম', 'Your name'), autocomplete: 'name' });
+  const phone = h('input', { type: 'text', inputmode: 'tel', placeholder: '01XXXXXXXXX', autocomplete: 'username' });
+  const password = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'new-password' });
+  const confirm = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'new-password' });
+  const button = h('button', { class: 'btn block', type: 'submit' }, L('অ্যাডমিন অ্যাকাউন্ট তৈরি করুন', 'Create admin account'));
+
+  const form = h('form', {
+    class: 'stack',
+    onsubmit: async (event) => {
+      event.preventDefault();
+      if (password.value !== confirm.value) {
+        toast(L('দুটি পাসওয়ার্ড মিলছে না।', 'The two passwords do not match.'), 'err');
+        return;
+      }
+      button.disabled = true;
+      try {
+        await api('/admin-setup', {
+          method: 'POST',
+          body: { phone: phone.value.trim(), password: password.value, full_name: name.value.trim() },
+        });
+        const res = await api('/auth/login', { method: 'POST', body: { phone: phone.value.trim(), password: password.value } });
+        state.me = res.user;
+        state.csrf = res.csrf;
+        await loadOverview();
+        renderShell();
+        toast(L('অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে।', 'Admin account created.'));
+      } catch (err) {
+        toast(errorText(err), 'err');
+        button.disabled = false;
+      }
+    },
+  },
+    h('div', { class: 'field' }, h('label', null, L('নাম', 'Name')), name),
+    h('div', { class: 'field' }, h('label', null, L('মোবাইল নম্বর', 'Mobile number')), phone),
+    h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড', 'Password')), password),
+    h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড আবার', 'Repeat password')), confirm),
+    button
+  );
+
+  root.replaceChildren(
+    h('div', { class: 'login-wrap' },
+      h('div', { class: 'login-card' },
+        h('div', { class: 'brand' },
+          h('img', { src: '/assets/logo.svg', alt: '' }),
+          h('div', null, h('strong', null, 'SKP Admin Console'), h('span', null, 'Together We Grow...'))
+        ),
+        h('p', { class: 'muted small' },
+          L('প্রথমবার সেটআপ: এখনো কোনো অ্যাডমিন নেই। এই ফর্ম দিয়ে প্রথম (সুপার) অ্যাডমিন অ্যাকাউন্ট তৈরি করুন — অ্যাকাউন্ট তৈরি হওয়ার পর ফর্মটি স্থায়ীভাবে বন্ধ হয়ে যাবে।',
+            'First-run setup: no admin exists yet. Create the first (super) admin account here — the form closes permanently once one admin exists.')),
+        form
+      )
+    )
+  );
+}
+
 /* ------------------------------------------------------------------ shell */
 const SECTIONS = [
   {
