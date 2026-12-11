@@ -976,7 +976,10 @@ async function homeView() {
   let sections = [];
   let homeError = null;
   try {
-    const data = await api('/home');
+    const homeParams = new URLSearchParams();
+    const homeLocation = activeLocationId();
+    if (homeLocation) homeParams.set('location', homeLocation);
+    const data = await api(`/home${homeParams.toString() ? `?${homeParams.toString()}` : ''}`);
     sections = asArray(data.sections);
   } catch (error) {
     homeError = error;
@@ -1000,6 +1003,7 @@ async function homeView() {
   if (homeError) {
     html += `<section class="section"><div class="card small muted">${esc(t('homePartial'))}</div></section>`;
   }
+  html += areaChip();
   html += `<section class="section"><div class="section-head"><h2>${t('categories')}</h2></div>
     <div class="cat-grid">${modules.map(moduleCard).join('')}</div></section>`;
   for (const section of sections) {
