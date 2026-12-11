@@ -546,7 +546,7 @@ function seedDemoContent() {
       hashPassword(crypto.randomBytes(24).toString('hex'))
     ).lastInsertRowid;
     run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'service_provider')", ownerId);
-    run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'lister')", ownerId);
+    run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'individual_lister')", ownerId);
     demoOwner = { id: ownerId };
   }
 
