@@ -154,6 +154,8 @@ export function csrfProtection(req, res, next) {
   const method = req.method.toUpperCase();
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return next();
   if (!req.session) return next(); // anonymous endpoints use rate limits instead
+  // Session-establishing endpoints are exempt: the caller has no session token yet.
+  if (['/api/auth/login', '/api/auth/register'].includes(req.path)) return next();
   const token = req.headers['x-csrf-token'] || (req.body && req.body._csrf);
   if (!token || token !== req.session.csrf_token) {
     return res.status(403).json({ error: 'csrf_failed' });
