@@ -24,6 +24,7 @@ const S = {
   booted: false,
   timers: [],
   homeCache: null,
+  location: { id: null, label: '', chain: [], lat: null, lng: null },
 };
 
 const MODULE_ROUTE = {
@@ -88,6 +89,14 @@ const DICT = {
     listingSubmitted: 'লিস্টিং জমা হয়েছে', campaignJoined: 'ক্যাম্পেইনে যোগ দেওয়া হয়েছে',
     ticketCreated: 'টিকিট তৈরি হয়েছে', withdrawalRequested: 'উইথড্র অনুরোধ জমা হয়েছে',
     insufficient: 'পর্যাপ্ত ব্যালেন্স নেই', amountInvalid: 'সঠিক পরিমাণ দিন',
+    chooseArea: 'এলাকা নির্বাচন করুন', searchArea: 'এলাকা বা জেলার নাম খুঁজুন…', useMyLocation: 'আমার বর্তমান অবস্থান শনাক্ত করুন',
+    locating: 'অবস্থান খোঁজা হচ্ছে…', gpsDenied: 'GPS অনুমতি পাওয়া যায়নি। ম্যানুয়ালি বিভাগ, জেলা, উপজেলা ও এলাকা নির্বাচন করুন।',
+    gpsUnsupported: 'এই ব্রাউজারে GPS সমর্থিত নয়।', selectThisArea: 'এই এলাকা নির্বাচন করুন',
+    areaSelected: 'এলাকা নির্বাচিত হয়েছে', nearbyFound: 'কাছের এলাকা পাওয়া গেছে',
+    gpsNote: 'GPS শুধু আপনার অনুমতি নিয়ে ব্যবহৃত হয়, কোথাও প্রকাশ্যে দেখানো হয় না।',
+    noAreaResults: 'এই এলাকায় এখনো ফলাফল নেই', widerArea: 'বৃহত্তর এলাকার ফলাফল দেখুন',
+    clearArea: 'সব এলাকা', areaFilter: 'এলাকা', changeArea: 'এলাকা বদলান',
+    divisionLabel: 'বিভাগ', districtLabel: 'জেলা', upazilaLabel: 'উপজেলা / থানা', areaLabel: 'এলাকা / ইউনিয়ন',
   },
   en: {
     home: 'Home', search: 'Search', searchPlaceholder: 'Search products, services or listings…', allAreas: 'All areas',
@@ -141,6 +150,14 @@ const DICT = {
     listingSubmitted: 'Listing submitted', campaignJoined: 'Joined the campaign',
     ticketCreated: 'Ticket created', withdrawalRequested: 'Withdrawal requested',
     insufficient: 'Insufficient balance', amountInvalid: 'Enter a valid amount',
+    chooseArea: 'Choose your area', searchArea: 'Search a district or area…', useMyLocation: 'Detect my current location',
+    locating: 'Locating…', gpsDenied: 'Location permission was not granted. Pick division, district, upazila and area manually.',
+    gpsUnsupported: 'GPS is not available in this browser.', selectThisArea: 'Select this area',
+    areaSelected: 'Area selected', nearbyFound: 'Nearby area found',
+    gpsNote: 'GPS is used only with your permission and is never shown publicly.',
+    noAreaResults: 'No results in this area yet', widerArea: 'Show results from a wider area',
+    clearArea: 'All areas', areaFilter: 'Area', changeArea: 'Change area',
+    divisionLabel: 'Division', districtLabel: 'District', upazilaLabel: 'Upazila / Thana', areaLabel: 'Area / Union',
   },
 };
 
