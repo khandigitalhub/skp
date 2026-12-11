@@ -120,8 +120,8 @@ marketplaceRouter.post('/provider/services', requireAuth, (req, res) => {
   if (!category) throw new HttpError(400, 'invalid_category');
   const title = str(req.body?.title, { max: 160, field: 'title', required: true });
   const id = run(
-    `INSERT INTO services(provider_id, category_id, title, description, starting_price, price_unit, service_area, image_url, is_emergency, status)
-     VALUES(?,?,?,?,?,?,?,?,?,'active')`,
+    `INSERT INTO services(provider_id, category_id, title, description, starting_price, price_unit, service_area, image_url, is_emergency, location_id, coverage, status)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,'active')`,
     req.user.id,
     category.id,
     title,
@@ -130,7 +130,9 @@ marketplaceRouter.post('/provider/services', requireAuth, (req, res) => {
     oneOf(req.body?.price_unit || 'job', ['job', 'hour', 'day', 'visit'], 'price_unit'),
     str(req.body?.service_area, { max: 200 }) || '',
     str(req.body?.image_url, { max: 500 }) || null,
-    req.body?.is_emergency ? 1 : 0
+    req.body?.is_emergency ? 1 : 0,
+    str(req.body?.location_id, { max: 64 }) || null,
+    JSON.stringify(Array.isArray(req.body?.coverage) ? req.body.coverage.filter((id) => typeof id === 'string').slice(0, 200) : [])
   ).lastInsertRowid;
   return ok(res, { service: get('SELECT * FROM services WHERE rowid=?', id) }, 201);
 });
@@ -149,8 +151,8 @@ marketplaceRouter.post('/listings', requireAuth, rateLimit('listing', { limit: 2
   const moderation = CONFIG().listing_moderation !== false;
   const id = run(
     `INSERT INTO listings(listing_no, owner_id, category_id, title, description, condition, asking_price, negotiable,
-       location, contact_pref, images, status)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+       location, location_id, contact_pref, images, status)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     orderNumber('LST'),
     req.user.id,
     category.id,
@@ -160,6 +162,7 @@ marketplaceRouter.post('/listings', requireAuth, rateLimit('listing', { limit: 2
     price,
     req.body?.negotiable ? 1 : 0,
     str(req.body?.location, { max: 200, field: 'location', required: true }),
+    str(req.body?.location_id, { max: 64 }) || null,
     oneOf(req.body?.contact_pref || 'chat', ['chat', 'phone', 'both'], 'contact_pref'),
     JSON.stringify(images),
     moderation ? 'pending' : 'active'
