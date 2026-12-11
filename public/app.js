@@ -538,6 +538,278 @@ function asArray(value) {
   return typeof value.id === 'string' ? [value] : [];
 }
 
+/* --------------------------------------------------------------- location */
+
+/* The chosen area is a user preference, not a public fact: it lives in
+   localStorage, is mirrored to the profile only when logged in, and is passed
+   to list endpoints as ?location=. */
+const LOC_STORE = 'skp_location';
+const LOC_LEAF = ['area', 'union', 'ward'];
+const LOC_ICON = { country: '🌏', division: '🏙️', district: '🏢', upazila: '🏘️', area: '📍', union: '📍', ward: '📍' };
+
+function locationLabelText() {
+  if (!S.location?.id) return t('allAreas');
+  return S.location.label || t('allAreas');
+}
+
+function refreshLocationUi() {
+  const label = $('#locationLabel');
+  if (label) label.textContent = locationLabelText();
+  const button = $('#locationSelect');
+  if (button) {
+    button.classList.toggle('has-location', Boolean(S.location?.id));
+    button.title = S.location?.id ? `${t('areaFilter')}: ${locationLabelText()}` : t('allAreas');
+  }
+}
+
+function locationChainLabel(chain) {
+  const list = asArray(chain);
+  return list.length ? L(list[list.length - 1], 'name') : '';
+}
+
+function activeLocationId() {
+  return query('location') || S.location?.id || '';
+}
+
+function withLocation(params) {
+  const id = activeLocationId();
+  if (id) params.set('location', id);
+  return params;
+}
+
+function loadLocationPref() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOC_STORE) || 'null');
+    if (saved && typeof saved === 'object' && saved.id) {
+      S.location = { id: saved.id, label: saved.label || '', chain: asArray(saved.chain), lat: null, lng: null };
+    }
+  } catch { /* storage disabled — fall back to the profile */ }
+  if (!S.location.id && S.user?.location_id) {
+    S.location = { id: S.user.location_id, label: S.user.location_label || '', chain: [], lat: null, lng: null };
+  }
+  const fromUrl = query('location');
+  if (fromUrl && fromUrl !== S.location.id) {
+    S.location = { id: fromUrl, label: '', chain: [], lat: null, lng: null };
+    api(`/locations/path?id=${encodeURIComponent(fromUrl)}&lang=${S.lang}`)
+      .then((data) => {
+        S.location.chain = asArray(data.chain);
+        S.location.label = locationChainLabel(S.location.chain) || fromUrl;
+        refreshLocationUi();
+      })
+      .catch(() => {});
+  }
+  refreshLocationUi();
+}
+
+async function setLocation(pick, { silent = false } = {}) {
+  if (!pick || !pick.id) {
+    S.location = { id: null, label: '', chain: [], lat: null, lng: null };
+  } else {
+    let chain = asArray(pick.chain);
+    if (!chain.length) {
+      try {
+        const data = await api(`/locations/path?id=${encodeURIComponent(pick.id)}&lang=${S.lang}`);
+        chain = asArray(data.chain);
+      } catch { chain = []; }
+    }
+    S.location = {
+      id: pick.id,
+      label: pick.label || locationChainLabel(chain) || L(pick, 'name') || '',
+      chain,
+      lat: pick.lat ?? null,
+      lng: pick.lng ?? null,
+    };
+  }
+  try {
+    localStorage.setItem(LOC_STORE, JSON.stringify({ id: S.location.id, label: S.location.label, chain: S.location.chain }));
+  } catch { /* storage disabled */ }
+  refreshLocationUi();
+  if (S.user) {
+    api('/locations/select', {
+      method: 'POST',
+      body: { location_id: S.location.id, lat: S.location.lat, lng: S.location.lng },
+    }).catch(() => {});
+  }
+  if (silent) return;
+  const url = new URL(location.href);
+  if (S.location.id) url.searchParams.set('location', S.location.id);
+  else url.searchParams.delete('location');
+  navigate(url.pathname + url.search, { replace: true });
+}
+
+function areaChip() {
+  if (!S.location?.id) return '';
+  return `<div class="row between area-bar">
+      <span class="small"><strong>${esc(t('areaFilter'))}:</strong> ${esc(locationLabelText())}</span>
+      <button class="btn btn-ghost btn-sm" type="button" data-open-area>${esc(t('changeArea'))}</button>
+    </div>`;
+}
+
+async function openLocationPicker() {
+  let trail = [];
+  let currentItems = [];
+  let suggestion = null;
+  let busy = false;
+
+  const close = openModal({
+    title: t('chooseArea'),
+    body: `<div class="loc-picker">
+        <div class="field"><input type="search" id="locSearchInput" autocomplete="off"
+          placeholder="${esc(t('searchArea'))}" aria-label="${esc(t('searchArea'))}" /></div>
+        <div class="loc-crumbs" id="locCrumbs"></div>
+        <div class="loc-list" id="locList">${skeleton(3)}</div>
+        <div id="locGpsBox"></div>
+        <div class="row" style="gap:.4rem;margin-top:.6rem;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" type="button" data-loc-all>${esc(t('clearArea'))}</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-loc-gps>📍 ${esc(t('useMyLocation'))}</button>
+        </div>
+        <p class="small muted" style="margin:.5rem 0 0">${esc(t('gpsNote'))}</p>
+      </div>`,
+    onMount(modal, closeModal) {
+      const list = modal.querySelector('#locList');
+      const crumbs = modal.querySelector('#locCrumbs');
+      const gpsBox = modal.querySelector('#locGpsBox');
+      const searchInput = modal.querySelector('#locSearchInput');
+      let searchTimer = null;
+
+      const drawCrumbs = () => {
+        const parts = [`<button type="button" data-crumb="-1">${esc(t('clearArea'))}</button>`]
+          .concat(trail.map((node, i) => `<button type="button" data-crumb="${i}">${esc(node.name)}</button>`));
+        crumbs.innerHTML = parts.join('<span class="sep">›</span>');
+      };
+
+      const rowHtml = (item, index) => `<button class="loc-row" type="button" data-loc="${index}">
+          <span class="loc-ico">${LOC_ICON[item.type] || '📍'}</span>
+          <span class="grow"><strong>${esc(L(item, 'name'))}</strong>
+            <small class="muted">${esc(L(item, 'name_en') || item.name_en || '')}</small></span>
+          <span class="loc-chev">›</span></button>`;
+
+      const renderLevel = async () => {
+        drawCrumbs();
+        list.innerHTML = skeleton(3);
+        try {
+          const parent = trail.length ? trail[trail.length - 1] : null;
+          const data = await api(`/locations/children${parent ? `?parent_id=${encodeURIComponent(parent.id)}` : ''}`);
+          let items = asArray(data.items);
+          /* A single root country (Bangladesh) opens itself automatically. */
+          if (!parent && items.length === 1 && items[0].type === 'country') {
+            trail = [{ id: items[0].id, name: L(items[0], 'name'), type: items[0].type }];
+            return renderLevel();
+          }
+          currentItems = items;
+          const pickParent = parent && parent.type !== 'country'
+            ? `<button class="loc-row select-row" type="button" data-pick-parent>
+                 <span class="loc-ico">✓</span>
+                 <span class="grow"><strong>${esc(t('selectThisArea'))}</strong>
+                   <small class="muted">${esc(parent.name)}</small></span></button>`
+            : '';
+          list.innerHTML = items.length
+            ? pickParent + items.map(rowHtml).join('')
+            : pickParent || emptyState('📍', t('emptyList'));
+        } catch (error) {
+          list.innerHTML = `<div class="notice danger small">${esc(errorText(error))}</div>`;
+        }
+      };
+
+      const choose = async (pick) => {
+        if (busy) return;
+        busy = true;
+        try {
+          await setLocation(pick, { silent: true });
+          toast(t('areaSelected'), 'ok');
+          closeModal();
+          const url = new URL(location.href);
+          if (S.location.id) url.searchParams.set('location', S.location.id);
+          else url.searchParams.delete('location');
+          navigate(url.pathname + url.search, { replace: true });
+        } finally {
+          busy = false;
+        }
+      };
+
+      const runGps = () => {
+        if (!navigator.geolocation) { toast(t('gpsUnsupported'), 'err'); return; }
+        gpsBox.innerHTML = `<div class="notice small">${esc(t('locating'))}</div>`;
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              const { latitude, longitude } = position.coords;
+              const data = await api(`/locations/nearby?lat=${latitude}&lng=${longitude}`);
+              const found = data.suggestion;
+              if (!found) { gpsBox.innerHTML = `<div class="notice small">${esc(t('emptyList'))}</div>`; return; }
+              suggestion = { ...found, lat: latitude, lng: longitude };
+              gpsBox.innerHTML = `<div class="loc-suggest">
+                  <strong>${esc(t('nearbyFound'))}</strong>
+                  <p class="small muted">${esc(found.label || locationChainLabel(found.chain))}${found.distance_km != null ? ` · ${esc(String(found.distance_km))} km` : ''}</p>
+                  <button class="btn btn-primary btn-sm" type="button" data-loc-confirm>${esc(t('selectThisArea'))}</button>
+                </div>`;
+            } catch (error) {
+              gpsBox.innerHTML = `<div class="notice danger small">${esc(errorText(error))}</div>`;
+            }
+          },
+          () => { gpsBox.innerHTML = `<div class="notice small">${esc(t('gpsDenied'))}</div>`; },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+      };
+
+      modal.addEventListener('click', (event) => {
+        const pick = event.target.closest('[data-pick]');
+        if (pick) { choose(currentItems[Number(pick.dataset.pick)]); return; }
+        const row = event.target.closest('[data-loc]');
+        if (row) {
+          const item = currentItems[Number(row.dataset.loc)];
+          if (!item) return;
+          if (LOC_LEAF.includes(item.type)) { choose(item); return; }
+          trail = [...trail, { id: item.id, name: L(item, 'name'), type: item.type }];
+          searchInput.value = '';
+          renderLevel();
+          return;
+        }
+        if (event.target.closest('[data-pick-parent]')) {
+          const parent = trail[trail.length - 1];
+          if (parent) choose(parent);
+          return;
+        }
+        const crumb = event.target.closest('[data-crumb]');
+        if (crumb) {
+          const level = Number(crumb.dataset.crumb);
+          trail = level < 0 ? [] : trail.slice(0, level + 1);
+          searchInput.value = '';
+          renderLevel();
+          return;
+        }
+        if (event.target.closest('[data-loc-all]')) { choose(null); return; }
+        if (event.target.closest('[data-loc-gps]')) { runGps(); return; }
+        if (event.target.closest('[data-loc-confirm]') && suggestion) { choose(suggestion); }
+      });
+
+      searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        const term = searchInput.value.trim();
+        if (term.length < 2) { renderLevel(); return; }
+        searchTimer = setTimeout(async () => {
+          list.innerHTML = skeleton(2);
+          try {
+            const data = await api(`/locations/search?q=${encodeURIComponent(term)}&limit=20`);
+            currentItems = asArray(data.items);
+            list.innerHTML = currentItems.length
+              ? currentItems.map((item, i) => `<button class="loc-row" type="button" data-pick="${i}">
+                   <span class="loc-ico">${LOC_ICON[item.type] || '📍'}</span>
+                   <span class="grow"><strong>${esc(item.label || L(item, 'name'))}</strong>
+                     <small class="muted">${esc(L(item, 'name_en') || item.type || '')}</small></span></button>`).join('')
+              : emptyState('🔍', t('emptyList'));
+          } catch (error) {
+            list.innerHTML = `<div class="notice danger small">${esc(errorText(error))}</div>`;
+          }
+        }, 260);
+      });
+
+      renderLevel();
+    },
+  });
+  return close;
+}
+
 function heroHtml(banners) {
   const list = asArray(banners).filter((b) => b && b.is_active !== 0);
   if (!list.length) {
