@@ -1,4 +1,4 @@
-import { run } from '../db.js';
+import { all, get, run } from '../db.js';
 
 /** Append-only record of every Admin mutation. Never stores secrets or passwords. */
 export function audit(req, action, entityType, entityId, before = null, after = null) {
@@ -35,7 +35,14 @@ export function listAudit({ limit = 50, offset = 0, action, entityType } = {}) {
     params.push(entityType);
   }
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  return run(`SELECT 1`).changes
-    ? []
-    : [];
+  const rows = all(
+    `SELECT a.*, u.full_name AS actor_name, u.phone AS actor_phone
+       FROM admin_audit_logs a LEFT JOIN users u ON u.id = a.actor_id
+       ${clause} ORDER BY a.id DESC LIMIT ? OFFSET ?`,
+    ...params,
+    limit,
+    offset
+  );
+  const total = get(`SELECT COUNT(*) AS c FROM admin_audit_logs a ${clause}`, ...params).c;
+  return { rows, total };
 }
