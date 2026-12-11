@@ -195,8 +195,8 @@ export function addressRouter() {
     const street = str(body.street, { max: 300, field: 'street', required: true });
     const district = str(body.district, { max: 120, field: 'district', required: true });
     const rowid = run(
-      `INSERT INTO user_addresses(user_id, label, recipient, phone, alt_phone, country, division, district, thana, area, street, postcode, instructions, is_default)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO user_addresses(user_id, label, recipient, phone, alt_phone, country, division, district, thana, area, street, postcode, instructions, is_default, location_id, snapshot)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       req.user.id,
       str(body.label, { max: 40 }) || 'Home',
       recipient,
@@ -210,7 +210,17 @@ export function addressRouter() {
       street,
       str(body.postcode, { max: 12 }) || null,
       str(body.instructions, { max: 300 }) || null,
-      body.is_default ? 1 : 0
+      body.is_default ? 1 : 0,
+      str(body.location_id, { max: 64 }) || null,
+      JSON.stringify({
+        location_id: str(body.location_id, { max: 64 }) || null,
+        division: str(body.division, { max: 120 }) || null,
+        district: district || null,
+        thana: str(body.thana, { max: 120 }) || null,
+        area: str(body.area, { max: 160 }) || null,
+        street: street || null,
+        postcode: str(body.postcode, { max: 12 }) || null,
+      })
     ).lastInsertRowid;
     const created = get('SELECT * FROM user_addresses WHERE rowid=?', rowid);
     if (body.is_default) {
