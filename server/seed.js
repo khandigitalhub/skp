@@ -472,7 +472,7 @@ function seedSettings() {
     'INSERT OR IGNORE INTO site_settings(setting_key,setting_value,is_public) VALUES(?,?,1)',
     'install_popup',
     JSON.stringify({
-      enabled: false,
+      enabled: true,
       title_bn: 'SKP অ্যাপ ইনস্টল করুন',
       title_en: 'Install the SKP app',
       body_bn: 'দ্রুত অর্ডার, অফার নোটিফিকেশন ও সহজ ব্যবহারের জন্য হোম স্ক্রিনে SKP যোগ করুন।',
