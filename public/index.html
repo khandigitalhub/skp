@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="bn" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#103b9b" />
+  <title>SKP — Together We Grow...</title>
+  <meta name="description" content="SKP — Shopping, Service, Buy & Sell এবং CPA Marketing এক প্ল্যাটফর্মে।" />
+  <link rel="icon" href="/assets/logo.svg" />
+  <link rel="apple-touch-icon" href="/assets/icon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="splash" class="splash">
+    <img src="/assets/logo.svg" alt="SKP" width="72" height="72" />
+    <strong>SKP</strong>
+    <span class="splash-tag">Together We Grow...</span>
+    <div class="spinner" aria-hidden="true"></div>
+  </div>
+
+  <header class="app-header" id="appHeader">
+    <div class="header-row">
+      <button class="icon-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <a class="brand" href="/" data-link>
+        <img id="brandLogo" src="/assets/logo.svg" alt="" width="34" height="34" />
+        <span class="brand-text">
+          <strong id="brandName">SKP</strong>
+          <small id="brandTagline">Together We Grow...</small>
+        </span>
+      </a>
+      <div class="header-actions">
+        <a class="icon-btn" id="supportBtn" href="/support" data-link aria-label="Support">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </a>
+        <a class="icon-btn" id="bellBtn" href="/notifications" data-link aria-label="Notifications">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="badge" id="notifBadge" hidden>0</span>
+        </a>
+        <a class="icon-btn" id="profileBtn" href="/account" data-link aria-label="Account">
+          <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </a>
+      </div>
+    </div>
+    <form class="search-row" id="searchForm" role="search">
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" name="q" autocomplete="off" placeholder="খুঁজুন…" aria-label="Search" />
+      </div>
+      <select id="locationSelect" aria-label="Location">
+        <option value="">সব এলাকা</option>
+      </select>
+      <button class="btn btn-primary" type="submit" aria-label="Search">খুঁজুন</button>
+    </form>
+  </header>
+
+  <nav class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <img src="/assets/logo.svg" alt="" width="28" height="28" />
+        <strong>SKP</strong>
+        <button class="icon-btn" id="drawerClose" aria-label="Close menu">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="drawerLinks" class="drawer-links"></div>
+      <div class="drawer-foot">
+        <label class="lang-switch">
+          <span>ভাষা / Language</span>
+          <select id="langSelect">
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <a href="/shahin28" data-link class="muted small">Admin</a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="app" class="app-main" tabindex="-1">
+    <div class="skeleton-wrap">
+      <div class="skeleton h-32"></div>
+      <div class="skeleton h-20"></div>
+      <div class="skeleton h-20"></div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="Primary">
+    <a href="/orders" data-link data-nav="orders"><svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span>My Orders</span></a>
+    <a href="/wallet" data-link data-nav="wallet"><svg viewBox="0 0 24 24"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M18 12a2 2 0 0 0 0 4h4v-4z"/></svg><span>Wallet</span></a>
+    <a href="/" data-link data-nav="home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span>Home</span></a>
+    <a href="/my-offer" data-link data-nav="offer"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 12 22l-9-9V3h10z"/><circle cx="8" cy="8" r="1.6"/></svg><span>My Offer</span></a>
+    <a href="/more" data-link data-nav="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></a>
+  </nav>
+
+  <div id="modalRoot" class="modal-root" hidden></div>
+  <div id="toastRoot" class="toast-root" role="status" aria-live="polite"></div>
+  <noscript><div class="noscript">SKP চালাতে JavaScript সক্রিয় করুন। / Please enable JavaScript.</div></noscript>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
