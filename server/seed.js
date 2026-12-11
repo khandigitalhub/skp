@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import { all, get, run, tx } from './db.js';
+import { hashPassword } from './security.js';
 
 /**
  * Idempotent seed. Safe to run on every boot: existing rows are never overwritten,
