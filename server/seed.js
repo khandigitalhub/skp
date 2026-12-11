@@ -46,11 +46,12 @@ const BANNER_GROUPS = [
 ];
 
 const SECTIONS = [
-  ['categories', 'Explore Categories', 'ক্যাটাগরি দেখুন', 'grid', 10],
+  ['hero_slider', 'Hero Slider', 'হিরো স্লাইডার', 'banner', 5],
+  ['main_categories', 'Explore Categories', 'ক্যাটাগরি দেখুন', 'grid', 10],
   ['popular_services', 'Popular Services', 'জনপ্রিয় সেবা', 'round', 20],
-  ['hot_offers', 'Popular Products & Hot Offers', 'জনপ্রিয় পণ্য ও হট অফার', 'products', 30],
+  ['hot_products', 'Popular Products & Hot Offers', 'জনপ্রিয় পণ্য ও হট অফার', 'products', 30],
   ['special_offers', 'Special Offers', 'বিশেষ অফার', 'banner', 40],
-  ['featured_business', 'Featured Businesses', 'ফিচার্ড ব্যবসা', 'banner', 50],
+  ['featured_businesses', 'Featured Businesses', 'ফিচার্ড ব্যবসা', 'banner', 50],
   ['slim_ad', 'Promote your business on SKP', 'SKP-তে আপনার ব্যবসা প্রচার করুন', 'slim', 60],
 ];
 
@@ -457,7 +458,7 @@ function seedPaymentMethods() {
 function seedSettings() {
   for (const [key, value] of Object.entries(SETTINGS)) {
     if (!settingGet(key)) {
-      const isPublic = ['brand', 'contact', 'social', 'seo', 'locale', 'commerce', 'maintenance'].includes(key);
+      const isPublic = ['brand', 'contact', 'social', 'seo', 'locale', 'commerce', 'maintenance', 'install_popup'].includes(key);
       run(
         'INSERT INTO site_settings(setting_key,setting_value,is_public) VALUES(?,?,?)',
         key,
@@ -466,6 +467,28 @@ function seedSettings() {
       );
     }
   }
+  /* App install promotion popup: Admin-editable, shown on the homepage. */
+  run(
+    'INSERT OR IGNORE INTO site_settings(setting_key,setting_value,is_public) VALUES(?,?,1)',
+    'install_popup',
+    JSON.stringify({
+      enabled: false,
+      title_bn: 'SKP অ্যাপ ইনস্টল করুন',
+      title_en: 'Install the SKP app',
+      body_bn: 'দ্রুত অর্ডার, অফার নোটিফিকেশন ও সহজ ব্যবহারের জন্য হোম স্ক্রিনে SKP যোগ করুন।',
+      body_en: 'Add SKP to your home screen for faster ordering and offer notifications.',
+      image_url: '',
+      install_url: '',
+      delay_seconds: 3,
+      visible_seconds: 0,
+      repeat_after_hours: 24,
+      audience: 'all',
+      reward_coins: 0,
+      reward_note_bn: 'ইনস্টল যাচাই হলে রিওয়ার্ড দেওয়া হবে।',
+      reward_note_en: 'Reward is granted only after the install is verified.',
+    })
+  );
+
   for (const [slug, en, bn, bodyEn, bodyBn] of CMS_PAGES) {
     run(
       'INSERT OR IGNORE INTO cms_pages(slug,title_en,title_bn,body_en,body_bn) VALUES(?,?,?,?,?)',
