@@ -1,0 +1,21 @@
+# SKP — Profile, Onboarding ও Security Checklist
+
+- [ ] Signup শুধু মোবাইল + পাসওয়ার্ড দিয়ে সম্ভব।
+- [ ] প্রথম অর্ডারে নাম, ফোন, পূর্ণ ডেলিভারি ঠিকানা সংগ্রহ।
+- [ ] একাধিক ঠিকানা, default address, edit/delete।
+- [ ] Order-এ address snapshot সংরক্ষণ।
+- [ ] CPA প্রথম ব্যবহারে education, skills, experience, bio, traffic source, portfolio form।
+- [ ] Provider onboarding-এ ছবি, ফোন, ঠিকানা/সার্ভিস এরিয়া, skills, portfolio, প্রয়োজনীয় verification।
+- [ ] Seller onboarding-এ personal/shop profile, payout details private, approval workflow।
+- [ ] Buy & Sell পোস্টের আগে lister profile, ছবি, যোগাযোগ ও privacy control।
+- [ ] Advertiser onboarding ও campaign approval।
+- [ ] Admin Dynamic Form Builder: field add/edit/disable/archive, bilingual labels, required/optional, validation, conditional logic, role/module/step assignment।
+- [ ] Admin form পরিবর্তন করলে নতুন submission flow-তে কার্যকর; পুরোনো records অক্ষত।
+- [ ] বাংলা/English সম্পূর্ণ site, account, admin, emails/notifications।
+- [ ] My Account: name/photo/country/phone/email/password/address edit; phone/email change verification।
+- [ ] Sensitive documents private storage; public profile-এ কখনো নয়।
+- [ ] Admin MFA, server-side permissions, RLS, audit log, rate limits।
+- [ ] OTP provider configured না থাকলে verification enabled বলে দাবি নয়।
+- [ ] No fake payment, fake verification, fake earning, fake reviews।
+- [ ] Dispute/report/block/appeal and moderation flows।
+- [ ] Backup schedule, retention and restore test documented।
