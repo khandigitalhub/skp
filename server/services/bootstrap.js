@@ -23,7 +23,7 @@ export function bootstrapAdmin({ phone = process.env.ADMIN_PHONE, password = pro
     }
     return { created: false, reason: 'already_admin', phone: normalized };
   }
-  const id = run(
+  run(
     `INSERT INTO users(phone, password_hash, full_name, country, language, status, is_admin, admin_role, user_code)
      VALUES(?,?,?,?,?,'active',1,'super_admin',?)`,
     normalized,
@@ -32,7 +32,8 @@ export function bootstrapAdmin({ phone = process.env.ADMIN_PHONE, password = pro
     'BD',
     'bn',
     `SKP-ADMIN-${Date.now().toString(36).toUpperCase()}`
-  ).lastInsertRowid;
+  );
+  const id = get('SELECT id FROM users WHERE phone=?', normalized).id;
   run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'buyer')", id);
   return { created: true, phone: normalized };
 }
