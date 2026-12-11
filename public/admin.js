@@ -856,6 +856,25 @@ async function renderSettings() {
       L('এখানে পরিবর্তন করলে সাইটে সাথে সাথে প্রতিফলিত হয় — কোড এডিট করতে হবে না।', 'Changes here apply to the live site immediately — no code edits needed.'))),
     ...(cards.length ? cards : [card(L('সেটিংস', 'Settings'), empty(L('এখনো কোনো সেটিংস নেই।', 'No settings yet.')))]),
     h('div', { class: 'row' }, addBtn),
+    card([L('ডেমো কনটেন্ট', 'Demo content'), L('নমুনা পণ্য, সেবা, লিস্টিং ও ক্যাম্পেইন', 'Sample products, services, listings and campaigns')],
+      h('p', { class: 'muted small' },
+        L('আসল কনটেন্ট যোগ করার পর এই বাটন দিয়ে ডেমো ডেটা সরিয়ে দিন। অর্ডারে থাকা পণ্য মুছে ফেলা হয় না, শুধু নিষ্ক্রিয় করা হয় যাতে পুরোনো অর্ডার নষ্ট না হয়।',
+          'Use this after adding real content. Products referenced by orders are deactivated instead of deleted, so old orders stay intact.')),
+      h('button', {
+        class: 'btn ghost', type: 'button',
+        onclick: async (event) => {
+          event.currentTarget.disabled = true;
+          try {
+            const res = await api('/admin/demo/purge', { method: 'POST', body: {} });
+            const count = res.removed ?? res.deleted ?? res.count ?? 0;
+            toast(L(`ডেমো ডেটা সরানো হয়েছে: ${count}`, `Demo rows removed: ${count}`));
+            renderSection();
+          } catch (err) {
+            toast(errorText(err), 'err');
+            event.currentTarget.disabled = false;
+          }
+        },
+      }, L('ডেমো কনটেন্ট মুছুন', 'Purge demo content'))),
   ];
 }
 
