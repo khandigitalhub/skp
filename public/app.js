@@ -334,14 +334,14 @@ async function loadBootstrap() {
   /* The API groups banners per placement (hero / slim_ad / featured); the
      renderer works with flat lists, so unwrap each group's items once here. */
   const bannerGroups = data.banners && !Array.isArray(data.banners) ? data.banners : { hero: data.banners };
-  const groupItems = (group) => (Array.isArray(group) ? group : Array.isArray(group?.items) ? group.items : []);
+  const groupItems = (group) => asArray(group);
   S.bannerGroups = {
     hero: groupItems(bannerGroups.hero),
     slim_ad: groupItems(bannerGroups.slim_ad),
     featured: groupItems(bannerGroups.featured),
   };
   S.banners = S.bannerGroups.hero;
-  S.sections = data.sections || [];
+  S.sections = asArray(data.sections);
   S.categories = data.categories || {};
   S.paymentMethods = data.payment_methods || [];
   S.translations = data.translations || {};
@@ -506,8 +506,23 @@ function requireLogin() {
 
 /* --------------------------------------------------------------- fragments */
 
+/* The API may legitimately answer with an array, a placement group object
+   ({ group_key, items: [] }), a paged envelope ({ items }) or null when the
+   Admin has not configured anything yet. Every list consumer goes through
+   asArray() so a shape change can never break rendering again. */
+function asArray(value) {
+  if (Array.isArray(value)) return value.filter((item) => item && typeof item === 'object');
+  if (!value || typeof value !== 'object') return [];
+  if (Array.isArray(value.items)) return asArray(value.items);
+  if (Array.isArray(value.data)) return asArray(value.data);
+  if (Array.isArray(value.rows)) return asArray(value.rows);
+  const nested = Object.values(value).filter((item) => Array.isArray(item));
+  if (nested.length) return nested.flat().filter((item) => item && typeof item === 'object');
+  return typeof value.id === 'string' ? [value] : [];
+}
+
 function heroHtml(banners) {
-  const list = (banners || []).filter((b) => b && b.is_active !== 0);
+  const list = asArray(banners).filter((b) => b && b.is_active !== 0);
   if (!list.length) {
     return `<section class="section"><div class="hero"><div class="hero-empty">
       <div><h2>${esc(L(S.settings.brand, 'tagline') || 'Together We Grow...')}</h2>
@@ -596,13 +611,14 @@ function listingCard(listing) {
 function sectionHtml(section) {
   const title = L(section, 'title');
   const subtitle = L(section, 'subtitle');
-  const items = section.items || [];
+  const items = asArray(section.items);
   const key = section.section_key;
   const head = (extra = '') => `<div class="section-head"><div><h2>${esc(title)}</h2>
     ${subtitle ? `<small class="muted">${esc(subtitle)}</small>` : ''}</div>${extra}</div>`;
 
   if (key === 'slim_ad') {
-    const source = section.banners && section.banners.length ? section.banners : (S.bannerGroups?.slim_ad || []);
+    const own = asArray(section.banners);
+    const source = own.length ? own : asArray(S.bannerGroups?.slim_ad);
     const banners = source.filter((b) => b && b.is_active !== 0);
     if (!banners.length) return '';
     return `<section class="section">${banners.map((b) => `
@@ -665,20 +681,45 @@ function mountProductActions(root) {
 /* --------------------------------------------------------------- home view */
 
 async function homeView() {
-  const data = await api('/home');
-  const sections = data.sections || [];
-  const heroSection = sections.find((s) => s.section_key === 'hero_slider');
-  const banners = (heroSection?.banners?.length ? heroSection.banners : S.banners) || [];
-  const catSection = sections.find((s) => s.section_key === 'main_categories');
-  const modules = (catSection?.modules?.length ? catSection.modules : S.modulesList).filter((m) => m.enabled !== false && m.enabled !== 0);
+  /* The homepage must render even when /home is slow, broken or answers with an
+     unexpected shape: fall back to the bootstrap payload, then to an empty
+     homepage. A single bad section is skipped, never the whole page. */
+  let sections = [];
+  let homeError = null;
+  try {
+    const data = await api('/home');
+    sections = asArray(data.sections);
+  } catch (error) {
+    homeError = error;
+    sections = asArray(S.sections);
+  }
+  const heroSection = sections.find((s) => s && s.section_key === 'hero_slider');
+  const heroBanners = asArray(heroSection?.banners);
+  const banners = heroBanners.length ? heroBanners : asArray(S.bannerGroups?.hero ?? S.banners);
+  const catSection = sections.find((s) => s && s.section_key === 'main_categories');
+  const catModules = asArray(catSection?.modules);
+  const modules = (catModules.length ? catModules : asArray(S.modulesList)).filter((m) => m && m.enabled !== false && m.enabled !== 0);
   const interval = Number(heroSection?.config?.interval_seconds || heroSection?.config?.interval || 5000);
 
-  let html = heroHtml(banners);
+  let html = '';
+  try {
+    html = heroHtml(banners);
+  } catch (error) {
+    console.warn('[SKP] hero render failed', error);
+    html = heroHtml([]);
+  }
+  if (homeError) {
+    html += `<section class="section"><div class="card small muted">${esc(t('homePartial'))}</div></section>`;
+  }
   html += `<section class="section"><div class="section-head"><h2>${t('categories')}</h2></div>
     <div class="cat-grid">${modules.map(moduleCard).join('')}</div></section>`;
   for (const section of sections) {
-    if (section.section_key === 'hero_slider' || section.section_key === 'main_categories') continue;
-    html += sectionHtml(section);
+    if (!section || section.section_key === 'hero_slider' || section.section_key === 'main_categories') continue;
+    try {
+      html += sectionHtml(section);
+    } catch (error) {
+      console.warn('[SKP] section render failed', section.section_key, error);
+    }
   }
   html += `<section class="section"><div class="card center">
       <strong>${esc(S.settings.brand?.full_name || 'Shahin Khan Platform')}</strong>

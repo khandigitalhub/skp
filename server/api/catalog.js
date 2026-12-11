@@ -29,21 +29,33 @@ function categoryTree(moduleKey) {
   }));
 }
 
+/* Banner reads are defensive on purpose: a single malformed row (bad schedule,
+   missing image, admin typo) must never break the whole homepage payload. */
 function activeBanners(groupKey) {
-  return all(
-    `SELECT * FROM banners
-      WHERE group_key=? AND is_active=1
-        AND (starts_at IS NULL OR starts_at <= datetime('now'))
-        AND (ends_at IS NULL OR ends_at >= datetime('now'))
-      ORDER BY sort_order, created_at`,
-    groupKey
-  );
+  const key = typeof groupKey === 'string' && groupKey ? groupKey : 'hero';
+  let rows = [];
+  try {
+    rows = all(
+      `SELECT * FROM banners
+        WHERE group_key=? AND is_active=1
+          AND (starts_at IS NULL OR starts_at = '' OR starts_at <= datetime('now'))
+          AND (ends_at IS NULL OR ends_at = '' OR ends_at >= datetime('now'))
+        ORDER BY sort_order, created_at`,
+      key
+    );
+  } catch (error) {
+    console.error('[SKP] banner query failed', key, error.message);
+    return [];
+  }
+  return rows.filter((row) => row && typeof row === 'object' && row.is_active !== 0);
 }
 
+/* Always answers with the same shape: { group_key, items: [] }. The client can
+   therefore treat every placement as an array without special cases. */
 export function bannerGroup(groupKey) {
-  const group = get('SELECT * FROM banner_groups WHERE group_key=?', groupKey);
-  if (!group) return null;
-  return { ...group, items: activeBanners(groupKey) };
+  const key = typeof groupKey === 'string' && groupKey ? groupKey : 'hero';
+  const group = get('SELECT * FROM banner_groups WHERE group_key=?', key);
+  return { ...(group || { group_key: key, is_active: 1 }), group_key: key, items: activeBanners(key) };
 }
 
 function productCard(row) {
@@ -106,7 +118,7 @@ catalogRouter.get('/home', (req, res) => {
       config,
     };
     if (section.section_key === 'hero_slider') {
-      payload.push({ ...base, banners: activeBanners(config.banner_group || 'hero') });
+      payload.push({ ...base, banners: activeBanners(typeof config.banner_group === 'string' ? config.banner_group : 'hero') });
     } else if (section.section_key === 'main_categories') {
       payload.push({
         ...base,
@@ -143,7 +155,7 @@ catalogRouter.get('/home', (req, res) => {
         ),
       });
     } else if (section.section_key === 'slim_ad') {
-      payload.push({ ...base, banners: activeBanners(config.banner_group || 'slim_ad') });
+      payload.push({ ...base, banners: activeBanners(typeof config.banner_group === 'string' ? config.banner_group : 'slim_ad') });
     } else if (section.section_key === 'cpa_promotions') {
       payload.push({
         ...base,
