@@ -936,6 +936,51 @@ async function renderBanners() {
   ];
 }
 
+/* Category manager: every module's categories, sub-categories, icon, image and
+   order are editable here, so new categories never need a code change. */
+async function renderCategories() {
+  const data = await api('/admin/categories');
+  const items = data.items || [];
+  const byId = new Map(items.map((row) => [row.id, row]));
+  const moduleLabel = { shopping: 'Shopping', service: 'Service', buy_sell: 'Buy & Sell', cpa: 'CPA Marketing', others: 'Others' };
+
+  const rows = items.map((row) => {
+    const parent = row.parent_id ? byId.get(row.parent_id) : null;
+    return h('tr', null,
+      h('td', null,
+        h('div', null, L(row.name_bn, row.name_en)),
+        h('div', { class: 'muted small mono' }, row.slug || '—')),
+      h('td', { class: 'small' }, moduleLabel[row.module_key] || row.module_key || '—'),
+      h('td', { class: 'small' }, row.parent_id ? (parent ? L(parent.name_bn, parent.name_en) : row.parent_id) : L('মূল ক্যাটাগরি', 'Root')),
+      h('td', { class: 'small' }, row.icon || '—'),
+      h('td', { class: 'mono small' }, String(row.sort_order ?? 0)),
+      h('td', null, row.is_active ? h('span', { class: 'pill active' }, L('চালু', 'active')) : h('span', { class: 'pill' }, L('বন্ধ', 'off'))),
+      h('td', null, h('div', { class: 'actions' },
+        h('button', { class: 'btn subtle sm', type: 'button', onclick: () => editResource('categories', row) }, L('সম্পাদনা', 'Edit')),
+        h('button', {
+          class: 'btn subtle sm', type: 'button',
+          onclick: () => confirmAction(L('ক্যাটাগরি মুছে ফেলবেন?', 'Delete this category?'), async () => {
+            await api(`/admin/categories/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
+            toast(L('মুছে ফেলা হয়েছে', 'Deleted'));
+            renderSection();
+          }),
+        }, L('মুছুন', 'Delete'))
+      ))
+    );
+  });
+
+  return [
+    card([L('ক্যাটাগরি', 'Categories'), L('মডিউলভিত্তিক ক্যাটাগরি, সাব-ক্যাটাগরি, আইকন, ছবি ও অবস্থান', 'Categories per module with sub-categories, icons, images and position')],
+      items.length
+        ? table([L('নাম', 'Name'), L('মডিউল', 'Module'), L('প্যারেন্ট', 'Parent'), L('আইকন', 'Icon'), L('ক্রম', 'Order'), L('অবস্থা', 'Status'), ''], rows)
+        : empty(),
+      h('div', { class: 'row', style: 'margin-top:.7rem' },
+        h('button', { class: 'btn', type: 'button', onclick: () => editResource('categories', null) }, L('নতুন ক্যাটাগরি', 'New category'))
+      )
+    ),
+  ];
+}
+
 function editBanner(row) {
   openModal({
     title: row ? L('ব্যানার সম্পাদনা', 'Edit banner') : L('নতুন ব্যানার', 'New banner'),
