@@ -20,8 +20,8 @@ const ORDER_FLOW = {
 function getCart(userId) {
   let cart = get('SELECT * FROM carts WHERE user_id=?', userId);
   if (!cart) {
-    const id = run('INSERT INTO carts(user_id) VALUES(?)', userId).lastInsertRowid;
-    cart = get('SELECT * FROM carts WHERE id=?', id);
+    run('INSERT INTO carts(user_id) VALUES(?)', userId);
+    cart = get('SELECT * FROM carts WHERE user_id=?', userId);
   }
   return cart;
 }
