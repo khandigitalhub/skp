@@ -164,7 +164,7 @@ test('homepage builder sections can be created and reordered', async () => {
     method: 'POST',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { section_type: 'offers', title_en: 'Hot offers', title_bn: 'হট অফার', config: { limit: 6 }, is_visible: 1, sort_order: 40 },
+    body: { section_key: 'offers', title_en: 'Hot offers', title_bn: 'হট অফার', config: { limit: 6 }, is_active: 1, sort_order: 40 },
   });
   assert.equal(created.status, 201, created.text);
   assert.deepEqual(created.json.item.config, { limit: 6 });
@@ -178,7 +178,7 @@ test('homepage builder sections can be created and reordered', async () => {
     method: 'POST',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { order: [created.json.item.id, ...ids.filter((id) => id !== created.json.item.id)] },
+    body: { ids: [created.json.item.id, ...ids.filter((id) => id !== created.json.item.id)] },
   });
   assert.equal(reorder.status, 200, reorder.text);
 
@@ -302,7 +302,8 @@ test('finance dashboard reports ledger totals without fake numbers', async () =>
   const res = await api('/api/admin/finance', { cookie: admin.cookie });
   assert.equal(res.status, 200, res.text);
   assert.ok(res.json.totals, 'totals block');
-  assert.equal(typeof res.json.totals.wallet_balance, 'number');
+  assert.equal(typeof res.json.totals.gross_sales, 'number');
+  assert.equal(typeof res.json.totals.pending, 'number');
   assert.ok(Array.isArray(res.json.withdrawals));
 });
 
@@ -314,8 +315,7 @@ test('CPA campaigns and lead queue are manageable from the console', async () =>
     body: {
       title: 'Test CPA campaign',
       description: 'Lead campaign used by tests',
-      campaign_type: 'cpa_lead',
-      payout_model: 'cpl',
+      payout_model: 'CPL',
       commission: 5000,
       budget: 500000,
       validation_days: 7,
@@ -355,7 +355,7 @@ test('support ticket created by a buyer is visible and answerable in admin', asy
     method: 'POST',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { message: 'We are looking into it.' },
+    body: { body: 'We are looking into it.' },
   });
   assert.equal(reply.status, 200, reply.text);
 
@@ -382,18 +382,21 @@ test('settings and translations are editable without touching code', async () =>
   assert.equal(saved.status, 200, saved.text);
 
   const health = await api('/api/health');
-  assert.equal(health.json.settings.name, 'SKP — Shahin Khan Platform');
+  assert.equal(health.json.settings.brand.name, 'SKP — Shahin Khan Platform');
+  // A partial save must keep the other brand fields the Admin did not resend.
+  assert.ok(health.json.settings.brand.tagline_en, 'tagline kept after partial save');
+  assert.ok(health.json.settings.contact, 'contact block kept after partial save');
 
   const translations = await api('/api/admin/translations', { cookie: admin.cookie });
   assert.equal(translations.status, 200);
 });
 
 test('module switch toggles a module on the public API', async () => {
-  const off = await api('/api/admin/modules/cpa', {
+  const off = await api('/api/admin/modules/cpa_marketing', {
     method: 'PATCH',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { is_enabled: 0 },
+    body: { enabled: false },
   });
   assert.equal(off.status, 200, off.text);
   const modules = await api('/api/modules');
