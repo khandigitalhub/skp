@@ -52,6 +52,13 @@ export function createApp() {
   app.use(csrfProtection);
 
   /* --------------------------------------------------------------- routing */
+  /* Admin edits must be visible on the website immediately: no browser or
+     proxy may serve a stale API response. */
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api')) res.set('Cache-Control', 'no-store');
+    next();
+  });
+
   app.get('/api/health', (req, res) => {
     res.json({
       ok: true,
