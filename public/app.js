@@ -399,7 +399,7 @@ function applyBrand() {
     $('#langSelect').value = S.lang;
   }
   $('#searchInput').placeholder = t('searchPlaceholder');
-  $('#locationSelect').firstElementChild.textContent = t('allAreas');
+  refreshLocationUi();
   $('#searchForm .btn').textContent = t('search');
   $$('#bottomNav a span').forEach((span, index) => {
     const keys = ['myOrders', 'wallet', 'home', 'myOffer', 'more'];
@@ -1044,6 +1044,7 @@ async function shoppingView() {
   if (q) params.set('q', q);
   if (category) params.set('category', category);
   if (sort) params.set('sort', sort);
+  withLocation(params);
   const data = await api(`/products?${params.toString()}`);
   const cats = await shoppingCategories();
 
@@ -1055,9 +1056,11 @@ async function shoppingView() {
     ['newest', t('newest')], ['price_asc', t('priceLow')], ['price_desc', t('priceHigh')],
   ].map(([key, label]) => `<a class="chip ${sort === key ? 'on' : ''}" href="/shopping?${new URLSearchParams({ ...(q ? { q } : {}), ...(category ? { category } : {}), sort: key }).toString()}" data-link>${label}</a>`).join('');
 
+  const located = Boolean(activeLocationId());
   const body = data.items?.length
     ? `<div class="grid two">${data.items.map((p) => productCard(p)).join('')}</div>`
-    : emptyState('🔍', t('emptyList'));
+    : emptyState('🔍', located ? t('noAreaResults') : t('emptyList'),
+        located ? `<button class="btn btn-ghost mt" type="button" data-clear-area>${t('widerArea')}</button>` : '');
 
   const pages = Number(data.pages) || 1;
   const pager = pages > 1 ? `<div class="row" style="justify-content:center;margin-top:1rem">
@@ -1069,6 +1072,7 @@ async function shoppingView() {
   return {
     title: q ? `${q}` : t('products'),
     html: `<div class="section-head"><h1>${q ? esc(q) : t('products')}</h1><span class="small muted">${data.total || 0} ${t('results')}</span></div>
+      ${areaChip()}
       <div class="chip-row mb">${chips}</div>
       <div class="chip-row mb">${sorts}</div>
       ${body}${pager}`,
@@ -1434,13 +1438,16 @@ async function servicesView() {
   const q = query('q');
   const params = new URLSearchParams({ limit: '12' });
   if (q) params.set('q', q);
+  withLocation(params);
   const data = await api(`/services?${params.toString()}`);
   const items = data.items || [];
   return {
     title: t('services'),
     html: `<div class="section-head"><h1>${t('services')}</h1><span class="small muted">${data.total || 0}</span></div>
+      ${areaChip()}
       ${items.length ? `<div class="grid two">${items.map(serviceCard).join('')}</div>`
-        : `<div class="card">${emptyState('🛠️', t('emptyList'))}</div>`}
+        : `<div class="card">${emptyState('🛠️', activeLocationId() ? t('noAreaResults') : t('emptyList'),
+            activeLocationId() ? `<button class="btn btn-ghost mt" type="button" data-clear-area>${t('widerArea')}</button>` : '')}</div>`}
       <div class="card mt"><h3>${S.lang === 'bn' ? 'সেবা প্রদান করতে চান?' : 'Want to offer a service?'}</h3>
         <p class="small muted">${S.lang === 'bn' ? 'প্রোভাইডার হিসেবে আবেদন করুন এবং আপনার সেবা যোগ করুন।' : 'Apply as a provider and publish your services.'}</p>
         <a class="btn btn-primary btn-sm" href="/provider" data-link>${t('provider')}</a></div>`,
@@ -1596,14 +1603,16 @@ async function listingsView() {
   const q = query('q');
   const params = new URLSearchParams({ limit: '12' });
   if (q) params.set('q', q);
+  withLocation(params);
   const data = await api(`/listings?${params.toString()}`);
   const items = data.items || [];
   return {
     title: t('buySell'),
     html: `<div class="row between"><h1>${t('buySell')}</h1>
         <a class="btn btn-primary btn-sm" href="/sell" data-link>${t('sellItem')}</a></div>
+      ${areaChip()}
       ${items.length ? `<div class="grid two">${items.map(listingCard).join('')}</div>`
-        : `<div class="card">${emptyState('🏷️', t('emptyList'), `<a class="btn btn-primary mt" href="/sell" data-link>${t('sellItem')}</a>`)}</div>`}`,
+        : `<div class="card">${emptyState('🏷️', activeLocationId() ? t('noAreaResults') : t('emptyList'), `<a class="btn btn-primary mt" href="/sell" data-link>${t('sellItem')}</a>`)}</div>`}`,
   };
 }
 
@@ -2467,10 +2476,27 @@ function wireShell() {
   $('#searchForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const q = $('#searchInput').value.trim();
-    navigate(`/shopping?${new URLSearchParams(q ? { q } : {}).toString()}`);
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    withLocation(params);
+    navigate(`/shopping${params.toString() ? `?${params.toString()}` : ''}`);
   });
 
+  $('#locationSelect').addEventListener('click', () => openLocationPicker());
+
   document.addEventListener('click', async (event) => {
+    const areaBtn = event.target.closest('[data-open-area]');
+    if (areaBtn) {
+      event.preventDefault();
+      openLocationPicker();
+      return;
+    }
+    const clearArea = event.target.closest('[data-clear-area]');
+    if (clearArea) {
+      event.preventDefault();
+      setLocation(null);
+      return;
+    }
     const logout = event.target.closest('[data-drawer-logout]');
     if (logout) {
       event.preventDefault();
@@ -2501,6 +2527,7 @@ async function boot() {
   try {
     await loadBootstrap();
     await loadMe();
+    loadLocationPref();
   } catch (error) {
     $('#app').innerHTML = errorBox(error);
     $('#splash')?.classList.add('hide');
