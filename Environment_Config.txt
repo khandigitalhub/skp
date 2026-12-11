@@ -1,0 +1,11 @@
+# Example only. Store real secrets in hosting provider secret manager.
+PUBLIC_SITE_URL=https://example.com
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+STORAGE_BUCKET_PUBLIC=skp-public-media
+STORAGE_BUCKET_PRIVATE=skp-private-files
+ADMIN_BOOTSTRAP_SECRET=
+PAYMENT_PROVIDER_SECRET=
+EMAIL_PROVIDER_API_KEY=
+SMS_PROVIDER_API_KEY=
