@@ -49,9 +49,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="searchInput" type="search" name="q" autocomplete="off" placeholder="খুঁজুন…" aria-label="Search" />
       </div>
-      <select id="locationSelect" aria-label="Location">
-        <option value="">সব এলাকা</option>
-      </select>
+      <button class="location-btn" id="locationSelect" type="button" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span id="locationLabel">সব এলাকা</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
       <button class="btn btn-primary" type="submit" aria-label="Search">খুঁজুন</button>
     </form>
   </header>
