@@ -328,7 +328,12 @@ async function uploadImage(file) {
 async function boot() {
   try {
     const me = await api('/auth/me');
-    if (!me.user) return renderLogin();
+    if (!me.user) {
+      /* A fresh deployment has no admin yet: show the one-time setup form
+         instead of a login form nobody can use. */
+      const status = await api('/admin-setup/status').catch(() => ({}));
+      return renderLogin(null, Boolean(status.needs_setup));
+    }
     state.me = me.user;
     state.csrf = me.csrf;
     await loadOverview();
@@ -342,7 +347,8 @@ async function loadOverview() {
   state.overview = await api('/admin/overview');
 }
 
-function renderLogin(message) {
+function renderLogin(message, needsSetup = false) {
+  if (needsSetup) return renderSetup();
   const root = document.getElementById('adminApp');
   const phone = h('input', { type: 'text', inputmode: 'tel', placeholder: '01XXXXXXXXX', autocomplete: 'username' });
   const password = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'current-password' });
@@ -391,7 +397,6 @@ function renderLogin(message) {
 }
 
 /* ------------------------------------------------------------------ shell */
-
 const SECTIONS = [
   {
     group: ['সারসংক্ষেপ', 'Overview'],
