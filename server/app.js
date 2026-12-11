@@ -96,6 +96,17 @@ export function createApp() {
     })
   );
 
+  /* Admin console lives on its own path; the secret URL is the entry point but
+     it is never the security boundary — every admin API checks session+role. */
+  for (const adminPath of ['/shahin28', '/admin']) {
+    app.get(adminPath, (req, res, next) => {
+      const adminFile = path.join(publicDir, 'admin.html');
+      if (!fs.existsSync(adminFile)) return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(adminFile);
+    });
+  }
+
   // SPA fallback: every non-API GET renders the shell; the client router takes over.
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();

@@ -331,7 +331,16 @@ async function loadBootstrap() {
   const data = await api('/bootstrap');
   S.settings = data.settings || {};
   S.modules = data.modules || {};
-  S.banners = data.banners || [];
+  /* The API groups banners per placement (hero / slim_ad / featured); the
+     renderer works with flat lists, so unwrap each group's items once here. */
+  const bannerGroups = data.banners && !Array.isArray(data.banners) ? data.banners : { hero: data.banners };
+  const groupItems = (group) => (Array.isArray(group) ? group : Array.isArray(group?.items) ? group.items : []);
+  S.bannerGroups = {
+    hero: groupItems(bannerGroups.hero),
+    slim_ad: groupItems(bannerGroups.slim_ad),
+    featured: groupItems(bannerGroups.featured),
+  };
+  S.banners = S.bannerGroups.hero;
   S.sections = data.sections || [];
   S.categories = data.categories || {};
   S.paymentMethods = data.payment_methods || [];
@@ -593,7 +602,8 @@ function sectionHtml(section) {
     ${subtitle ? `<small class="muted">${esc(subtitle)}</small>` : ''}</div>${extra}</div>`;
 
   if (key === 'slim_ad') {
-    const banners = (section.banners || []).filter((b) => b.is_active !== 0);
+    const source = section.banners && section.banners.length ? section.banners : (S.bannerGroups?.slim_ad || []);
+    const banners = source.filter((b) => b && b.is_active !== 0);
     if (!banners.length) return '';
     return `<section class="section">${banners.map((b) => `
       <a href="${esc(b.link_url || '#')}" data-link><img src="${esc(b.image_url || '/assets/banner-slim.svg')}" alt="${esc(L(b, 'title'))}" style="border-radius:14px;margin-bottom:.5rem;width:100%" /></a>`).join('')}</section>`;
