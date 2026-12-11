@@ -515,6 +515,7 @@ const SECTIONS = [
     items: [
       { id: 'forms', label: ['ডাইনামিক ফর্ম', 'Dynamic forms'] },
       { id: 'modules', label: ['মডিউল ম্যানেজার', 'Module manager'] },
+      { id: 'locations', label: ['লোকেশন ম্যানেজমেন্ট', 'Location management'] },
       { id: 'settings', label: ['সাইট সেটিংস', 'Site settings'] },
       { id: 'integrations', label: ['ইন্টিগ্রেশন', 'Integrations'] },
       { id: 'audit', label: ['অডিট লগ', 'Audit log'] },
@@ -633,6 +634,7 @@ async function renderSection() {
     audit: renderAudit,
     backup: renderBackup,
   };
+  renderers.locations = renderLocations;
   const render = renderers[state.section] || renderDashboard;
   try {
     const nodes = await render();
