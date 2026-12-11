@@ -10,6 +10,7 @@ import { onboardingRouter } from './api/onboarding.js';
 import { catalogRouter } from './api/catalog.js';
 import { shoppingRouter } from './api/shopping.js';
 import { marketplaceRouter, trackingRouter } from './api/marketplace.js';
+import { locationRouter } from './api/locations.js';
 import { adminRouter, adminSetupRouter } from './api/admin.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -70,6 +71,7 @@ export function createApp() {
   app.use('/api/auth', rateLimit('auth', { limit: 240, windowSeconds: 60 }), authRouter);
   app.use('/api/me', addressRouter());
   app.use('/api/onboarding', onboardingRouter);
+  app.use('/api/locations', rateLimit('locations', { limit: 900, windowSeconds: 60 }), locationRouter);
   app.use('/api', catalogRouter);
   app.use('/api/shop', shoppingRouter);
   app.use('/api/mkt', marketplaceRouter);

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { all, get, run, tx } from './db.js';
 import { hashPassword } from './security.js';
+import { seedLocations, findLocation } from './locations.js';
 
 /**
  * Idempotent seed. Safe to run on every boot: existing rows are never overwritten,
@@ -656,6 +657,7 @@ export function seed() {
     seedPaymentMethods();
     seedSettings();
     seedForms();
+    seedLocations();
     seedDemoContent();
     return true;
   });
@@ -673,6 +675,7 @@ export function seedSummary() {
     services: get('SELECT COUNT(*) AS c FROM services').c,
     listings: get('SELECT COUNT(*) AS c FROM listings').c,
     campaigns: get('SELECT COUNT(*) AS c FROM campaigns').c,
+    locations: get('SELECT COUNT(*) AS c FROM locations').c,
     settings: get('SELECT COUNT(*) AS c FROM site_settings').c,
   };
 }
