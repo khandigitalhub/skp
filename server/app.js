@@ -90,6 +90,21 @@ export function createApp() {
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', path: req.originalUrl }));
 
   /* --------------------------------------------------------------- statics */
+  app.get('/uploads/:name', (req, res, next) => {
+    /* Uploaded files live on the container's temporary disk, which is cleared on
+       every redeploy — that is what turned admin-uploaded images into broken
+       pictures. The bytes are also stored in media_assets, so serve them from
+       the database whenever the file itself is gone. */
+    const url = `/uploads/${req.params.name}`;
+    const row = get('SELECT mime_type, data FROM media_assets WHERE url=?', url);
+    if (row && row.data) {
+      res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.send(Buffer.from(row.data));
+    }
+    return next();
+  });
   app.use(
     '/uploads',
     express.static(config.uploadDir, {
@@ -135,6 +150,15 @@ export function createApp() {
     }
     if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });
+    /* A database constraint (duplicate key, invalid enum, missing reference) is
+       the caller's mistake, not a server fault: answer 400 with the real reason
+       instead of an opaque server_error the panels could not explain. */
+    if (typeof err?.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT')) {
+      return res.status(400).json({
+        error: 'constraint_failed',
+        detail: String(err.message || '').slice(0, 200),
+      });
+    }
     console.error('[skp] unhandled', err);
     return res.status(500).json({ error: 'server_error' });
   });
