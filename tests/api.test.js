@@ -204,14 +204,13 @@ test('dynamic form builder creates a form that users can submit', async () => {
       field_key: 'nickname',
       label_en: 'Nickname',
       label_bn: 'ডাকনাম',
-      field_type: 'text',
+      field_type_placeholder: undefined,
       is_required: 1,
       placeholder_en: 'Your nickname',
       placeholder_bn: 'আপনার ডাকনাম',
     },
   });
   assert.equal(field.status, 201, field.text);
-
   const publicForm = await api('/api/onboarding/forms/test_profile_form', { cookie: buyer.cookie });
   assert.equal(publicForm.status, 200, publicForm.text);
   assert.ok(JSON.stringify(publicForm.json).includes('nickname'));
@@ -236,12 +235,12 @@ test('banner manager stores a scheduled slider banner', async () => {
     cookie: admin.cookie,
     csrf: admin.csrf,
     body: {
-      title_en: 'Test banner',
-      title_bn: 'টেস্ট ব্যানার',
+      group_key: 'hero',
+      title: 'Test banner',
+      subtitle: 'Slider banner used by tests',
       image_url: '/assets/logo.svg',
       sort_order: 5,
       is_active: 1,
-      interval_seconds: 7,
     },
   });
   assert.equal(res.status, 201, res.text);
@@ -401,13 +400,13 @@ test('module switch toggles a module on the public API', async () => {
   assert.equal(off.status, 200, off.text);
   const modules = await api('/api/modules');
   assert.equal(modules.status, 200);
-  assert.equal(modules.json.modules?.cpa ?? modules.json.cpa, false);
+  assert.equal(modules.json.items.find((row) => row.module_key === 'cpa_marketing').enabled, false);
 
-  const on = await api('/api/admin/modules/cpa', {
+  const on = await api('/api/admin/modules/cpa_marketing', {
     method: 'PATCH',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { is_enabled: 1 },
+    body: { enabled: true },
   });
   assert.equal(on.status, 200, on.text);
 });
