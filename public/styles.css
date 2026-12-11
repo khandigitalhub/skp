@@ -129,32 +129,35 @@ small, .small { font-size: .8rem; }
 .brand-text strong { font-size: 1rem; letter-spacing: .1em; }
 .brand-text small { font-size: .62rem; opacity: .82; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.search-row { display: flex; align-items: center; gap: .45rem; margin-top: .6rem; }
+/* One row, three equal-height controls: the search field, the compact location
+   button and the compact search button. --row-h keeps them exactly the same
+   height so no control looks oversized next to the others. */
+.search-row { --row-h: 44px; display: flex; align-items: stretch; gap: .4rem; margin-top: .45rem; }
 .search-field {
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .5rem;
-  background: #fff; color: var(--ink); border-radius: 14px; padding: 0 .85rem; height: 48px;
+  background: #fff; color: var(--ink); border-radius: 12px; padding: 0 .8rem; height: var(--row-h);
   box-shadow: 0 2px 12px rgba(8, 18, 38, .10);
 }
 .search-field svg { color: var(--ink-3); flex: none; width: 19px; height: 19px; }
 .search-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: .95rem; }
 .search-row select {
-  max-width: 108px; height: 40px; border: 0; border-radius: 12px; padding: 0 .4rem;
+  max-width: 108px; height: var(--row-h); border: 0; border-radius: 12px; padding: 0 .4rem;
   background: rgba(255, 255, 255, .16); color: #fff; font-size: .78rem; outline: 0;
 }
 .search-row select option { color: var(--ink); }
-.search-row .btn { height: 48px; padding: 0 .9rem; background: var(--gold); color: #221a00; font-weight: 700; }
-.search-submit { display: inline-flex; align-items: center; gap: .35rem; flex: none; }
+.search-row .btn { height: var(--row-h); padding: 0 .9rem; border-radius: 12px; background: var(--gold); color: #221a00; font-weight: 700; }
+.search-submit { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; flex: none; height: var(--row-h); }
 .search-submit svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .search-submit .label { white-space: nowrap; }
 
 @media (max-width: 420px) {
-  .search-row { gap: .35rem; }
-  .search-field { height: 46px; padding: 0 .6rem; }
+  .search-row { --row-h: 42px; gap: .3rem; margin-top: .35rem; }
+  .search-field { padding: 0 .55rem; }
   .search-field input { font-size: .9rem; }
-  .search-submit { height: 46px; padding: 0 .7rem; }
+  .search-submit { padding: 0 .55rem; }
   .search-submit svg { display: block; }
   .search-submit .label { display: none; }
-  .location-btn { max-width: 34%; }
+  .location-btn { max-width: 34%; padding: 0 .4rem; }
 }
 
 /* ---------------------------------------------------------------- drawer */
@@ -478,8 +481,8 @@ tbody tr:last-child td { border-bottom: 0; }
 /* ------------------------------------------------------------- area picker */
 .location-btn {
   display: inline-flex; align-items: center; gap: .25rem; flex: none; max-width: 32%;
-  background: #fff; color: var(--ink); border: 0; border-radius: 10px;
-  height: 34px; padding: 0 .45rem; font: inherit; font-size: .74rem; cursor: pointer;
+  background: #fff; color: var(--ink); border: 0; border-radius: 12px;
+  height: var(--row-h, 44px); padding: 0 .45rem; font: inherit; font-size: .74rem; cursor: pointer;
   white-space: nowrap; overflow: hidden;
 }
 .location-btn svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
