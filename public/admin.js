@@ -377,6 +377,9 @@ function renderLogin(message, needsSetup = false) {
     h('div', { class: 'field' }, h('label', null, L('মোবাইল নম্বর', 'Mobile number')), phone),
     h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড', 'Password')), password),
     button,
+    h('button', { class: 'link-btn', type: 'button', onclick: () => renderReset() },
+      L('পাসওয়ার্ড ভুলে গেছেন বা সেটআপ অসম্পূর্ণ? নতুন পাসওয়ার্ড সেট করুন',
+        'Forgot password or setup incomplete? Set a new password')),
     message ? h('p', { class: 'small muted' }, message) : null
   );
 
@@ -391,6 +394,69 @@ function renderLogin(message, needsSetup = false) {
           L('শুধু অনুমোদিত অ্যাডমিন ও স্টাফ অ্যাকাউন্ট এখানে লগইন করতে পারবে। সব লগইন অডিট লগে সংরক্ষিত হয়।',
             'Only authorised admin and staff accounts can sign in here. Every sign-in is written to the audit log.'))
         , form
+      )
+    )
+  );
+}
+
+/* Recovery: the owner proves ownership with the one-time setup secret saved in
+   Settings → Environment variables (ADMIN_BOOTSTRAP_SECRET), then sets a fresh
+   password. The secret is never stored in code or in the browser. */
+function renderReset(message) {
+  const root = document.getElementById('adminApp');
+  const secret = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'one-time-code' });
+  const phone = h('input', { type: 'text', inputmode: 'tel', placeholder: '01XXXXXXXXX', autocomplete: 'username' });
+  const password = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'new-password' });
+  const confirm = h('input', { type: 'password', placeholder: '••••••••', autocomplete: 'new-password' });
+  const button = h('button', { class: 'btn block', type: 'submit' }, L('নতুন পাসওয়ার্ড সেট করুন', 'Set new password'));
+
+  const form = h('form', {
+    class: 'stack',
+    onsubmit: async (event) => {
+      event.preventDefault();
+      if (password.value !== confirm.value) {
+        toast(L('দুটি পাসওয়ার্ড মিলছে না।', 'The two passwords do not match.'), 'err');
+        return;
+      }
+      button.disabled = true;
+      try {
+        await api('/admin-setup/reset', {
+          method: 'POST',
+          body: { secret: secret.value.trim(), phone: phone.value.trim(), password: password.value },
+        });
+        const res = await api('/auth/login', { method: 'POST', body: { phone: phone.value.trim(), password: password.value } });
+        state.me = res.user;
+        state.csrf = res.csrf;
+        await loadOverview();
+        renderShell();
+        toast(L('অ্যাডমিন পাসওয়ার্ড সেট হয়েছে।', 'Admin password set.'));
+      } catch (err) {
+        toast(errorText(err), 'err');
+        button.disabled = false;
+      }
+    },
+  },
+    h('div', { class: 'field' }, h('label', null, L('সেটআপ সিক্রেট (Settings → Env Vars)', 'Setup secret (Settings → Env Vars)')), secret),
+    h('div', { class: 'field' }, h('label', null, L('অ্যাডমিন মোবাইল নম্বর', 'Admin mobile number')), phone),
+    h('div', { class: 'field' }, h('label', null, L('নতুন পাসওয়ার্ড', 'New password')), password),
+    h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড আবার', 'Repeat password')), confirm),
+    button,
+    h('button', { class: 'link-btn', type: 'button', onclick: () => renderLogin() },
+      L('লগইনে ফিরে যান', 'Back to sign in')),
+    message ? h('p', { class: 'small muted' }, message) : null
+  );
+
+  root.replaceChildren(
+    h('div', { class: 'login-wrap' },
+      h('div', { class: 'login-card' },
+        h('div', { class: 'brand' },
+          h('img', { src: '/assets/logo.svg', alt: '' }),
+          h('div', null, h('strong', null, 'SKP Admin Console'), h('span', null, 'Together We Grow...'))
+        ),
+        h('p', { class: 'muted small' },
+          L('এই ফর্মটি শুধু প্ল্যাটফর্মের মালিকের জন্য। সেটআপ সিক্রেট ছাড়া কেউ পাসওয়ার্ড পরিবর্তন করতে পারবে না।',
+            'This form is for the platform owner only. Nobody can change the password without the setup secret.')),
+        form
       )
     )
   );
@@ -435,7 +501,9 @@ function renderSetup() {
     h('div', { class: 'field' }, h('label', null, L('মোবাইল নম্বর', 'Mobile number')), phone),
     h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড', 'Password')), password),
     h('div', { class: 'field' }, h('label', null, L('পাসওয়ার্ড আবার', 'Repeat password')), confirm),
-    button
+    button,
+    h('button', { class: 'link-btn', type: 'button', onclick: () => renderReset() },
+      L('আগের অ্যাডমিন পাসওয়ার্ড রিসেট করুন', 'Reset an existing admin password'))
   );
 
   root.replaceChildren(
