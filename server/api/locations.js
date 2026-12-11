@@ -138,6 +138,25 @@ function slugify(value) {
     .slice(0, 80);
 }
 
+/* Slugs must stay unique per (country, type): Bangladeshi names repeat a lot
+   ("Sadar" upazila exists in many districts), so collide-safe fallbacks are used. */
+function uniqueSlug(type, base, parentId) {
+  const slug = slugify(base) || 'area';
+  const taken = (candidate) =>
+    Boolean(get('SELECT 1 FROM locations WHERE country_code=? AND type=? AND slug=?', 'BD', type, candidate));
+  if (!taken(slug)) return slug;
+  const parentName = parentId ? get('SELECT name_en FROM locations WHERE id=?', parentId)?.name_en : null;
+  if (parentName) {
+    const withParent = `${slug}-${slugify(parentName)}`.slice(0, 80);
+    if (!taken(withParent)) return withParent;
+  }
+  for (let i = 0; i < 40; i += 1) {
+    const candidate = `${slug}-${Math.random().toString(16).slice(2, 6)}`;
+    if (!taken(candidate)) return candidate;
+  }
+  return `${slug}-${Date.now().toString(36)}`;
+}
+
 function auditLocation(req, action, id, before, after) {
   run(
     `INSERT INTO admin_audit_logs (actor_id, action, entity_type, entity_id, before_data, after_data, ip)
@@ -241,7 +260,7 @@ adminLocationRouter.post('/locations', requirePermission('content'), (req, res) 
     type,
     nameBn,
     nameEn,
-    slugify(body.slug || nameEn),
+    slugify(body.slug || nameEn) && uniqueSlug(type, body.slug || nameEn, parentId),
     str(body.code, { max: 30 }) || null,
     Number.isFinite(Number(body.lat)) && body.lat !== '' && body.lat != null ? Number(body.lat) : null,
     Number.isFinite(Number(body.lng)) && body.lng !== '' && body.lng != null ? Number(body.lng) : null,
