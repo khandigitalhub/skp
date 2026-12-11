@@ -105,6 +105,16 @@ catalogRouter.get('/categories', (req, res) => {
 
 catalogRouter.get('/home', (req, res) => {
   const sections = all('SELECT * FROM homepage_sections WHERE is_active=1 ORDER BY sort_order');
+  /* Homepage sections follow the visitor's chosen area. A section that has no
+     row in that area still renders its heading, never an error. */
+  const areaId = req.query.location ? String(req.query.location) : '';
+  const svcIn = locationClause('s.location_id', areaId);
+  const svcCov = coverageClause('s.coverage', areaId);
+  const shopIn = locationClause('sh.location_id', areaId);
+  const shopCov = coverageClause('sh.coverage', areaId);
+  const businessIn = locationClause('s.location_id', areaId);
+  const businessCov = coverageClause('s.coverage', areaId);
+  const campaignIn = locationClause('cl.location_id', areaId);
   const payload = [];
   for (const section of sections) {
     const config = parseJsonField(section.config, {});
@@ -132,17 +142,22 @@ catalogRouter.get('/home', (req, res) => {
         items: all(
           `SELECT s.*, c.name_en AS category_en, c.name_bn AS category_bn, u.full_name AS provider_name
              FROM services s JOIN categories c ON c.id=s.category_id LEFT JOIN users u ON u.id=s.provider_id
-            WHERE s.status='active' ORDER BY s.rating DESC, s.id DESC LIMIT ?`,
+            WHERE s.status='active' ${areaId ? `AND (${svcIn.sql} OR ${svcCov.sql})` : ''}
+            ORDER BY s.rating DESC, s.id DESC LIMIT ?`,
+          ...(areaId ? [...svcIn.params, ...svcCov.params] : []),
           limit
         ),
       });
     } else if (section.section_key === 'hot_products' || section.section_key === 'special_offers') {
       const where = section.section_key === 'special_offers' ? 'AND p.sale_price IS NOT NULL AND p.sale_price > 0' : '';
+      const areaFilter = areaId ? `AND (${shopIn.sql} OR ${shopCov.sql})` : '';
       payload.push({
         ...base,
         items: all(
           `SELECT p.*, sh.name AS shop_name FROM products p LEFT JOIN shops sh ON sh.id=p.shop_id
-            WHERE p.status='active' ${where} ORDER BY ${section.section_key === 'special_offers' ? 'p.sale_price' : 'p.sold_count DESC, p.rating DESC'} LIMIT ?`,
+            WHERE p.status='active' ${where} ${areaFilter}
+            ORDER BY ${section.section_key === 'special_offers' ? 'p.sale_price' : 'p.sold_count DESC, p.rating DESC'} LIMIT ?`,
+          ...(areaId ? [...shopIn.params, ...shopCov.params] : []),
           limit
         ).map(productCard),
       });
@@ -151,17 +166,26 @@ catalogRouter.get('/home', (req, res) => {
         ...base,
         items: all(
           `SELECT s.*, (SELECT COUNT(*) FROM products p WHERE p.shop_id=s.id AND p.status='active') AS product_count
-             FROM shops s WHERE s.status='active' ORDER BY product_count DESC LIMIT ?`,
+             FROM shops s WHERE s.status='active' ${areaId ? `AND (${businessIn.sql} OR ${businessCov.sql})` : ''}
+            ORDER BY product_count DESC LIMIT ?`,
+          ...(areaId ? [...businessIn.params, ...businessCov.params] : []),
           limit
         ),
       });
     } else if (section.section_key === 'slim_ad') {
       payload.push({ ...base, banners: activeBanners(typeof config.banner_group === 'string' ? config.banner_group : 'slim_ad') });
     } else if (section.section_key === 'cpa_promotions') {
+      const areaFilter = areaId
+        ? `AND (NOT EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id)
+             OR EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id AND ${campaignIn.sql}))`
+        : '';
       payload.push({
         ...base,
         items: all(
-          "SELECT id, title, description, commission, payout_model, campaign_type FROM campaigns WHERE status='active' ORDER BY commission DESC LIMIT ?",
+          `SELECT c.id, c.title, c.description, c.commission, c.payout_model, c.campaign_type
+             FROM campaigns c WHERE c.status='active' ${areaFilter}
+            ORDER BY c.commission DESC LIMIT ?`,
+          ...(areaId ? campaignIn.params : []),
           limit
         ),
       });
