@@ -62,6 +62,12 @@ const DICT = {
     saved: 'সংরক্ষণ হয়েছে', language: 'ভাষা', fullName: 'পূর্ণ নাম', addressBook: 'ঠিকানা বহি',
     addAddress: 'ঠিকানা যোগ করুন', paymentMethod: 'পেমেন্ট পদ্ধতি', orderNote: 'অর্ডার নোট (ঐচ্ছিক)',
     select: 'নির্বাচন করুন', required: 'এই তথ্যটি প্রয়োজন', emptyList: 'এখানে এখনো কিছু নেই',
+    noProductsYet: 'এখনো কোনো পণ্য যোগ করা হয়নি। অ্যাডমিন প্যানেল থেকে পণ্য যোগ করুন।',
+    noOffersYet: 'এখনো কোনো অফার প্রকাশিত হয়নি।',
+    noServicesYet: 'এখনো কোনো সেবা যোগ করা হয়নি।',
+    noShopsYet: 'এখনো কোনো দোকান যোগ করা হয়নি।',
+    browseShop: 'শপিং দেখুন', browseServices: 'সেবা দেখুন',
+    installNow: 'ইনস্টল করুন', installLater: 'পরে',
     seller: 'সেলার ড্যাশবোর্ড', provider: 'প্রোভাইডার ড্যাশবোর্ড', shop: 'দোকান', revenue: 'আয়',
     products: 'পণ্য', addProduct: 'পণ্য যোগ করুন', myListings: 'আমার লিস্টিং', myServices: 'আমার সেবা',
     loading_failed: 'লোড করা যায়নি', networkError: 'নেটওয়ার্ক সমস্যা হয়েছে', close: 'বন্ধ',
@@ -123,6 +129,12 @@ const DICT = {
     saved: 'Saved', language: 'Language', fullName: 'Full name', addressBook: 'Address book',
     addAddress: 'Add address', paymentMethod: 'Payment method', orderNote: 'Order note (optional)',
     select: 'Select', required: 'This field is required', emptyList: 'Nothing here yet',
+    noProductsYet: 'No products yet. Add products from the admin panel.',
+    noOffersYet: 'No offers are published yet.',
+    noServicesYet: 'No services have been added yet.',
+    noShopsYet: 'No businesses have been added yet.',
+    browseShop: 'Browse shopping', browseServices: 'Browse services',
+    installNow: 'Install', installLater: 'Later',
     seller: 'Seller dashboard', provider: 'Provider dashboard', shop: 'Shop', revenue: 'Revenue',
     products: 'Products', addProduct: 'Add product', myListings: 'My listings', myServices: 'My services',
     loading_failed: 'Could not load', networkError: 'Network problem', close: 'Close',
@@ -829,7 +841,7 @@ function heroHtml(banners) {
       <div class="hero-copy">
         <h2>${esc(L(banner, 'title'))}</h2>
         ${L(banner, 'subtitle') ? `<p>${esc(L(banner, 'subtitle'))}</p>` : ''}
-        ${banner.link_url ? `<a class="btn btn-gold btn-sm" href="${esc(banner.link_url)}" data-link>${esc(L(banner, 'button') || t('viewDetails'))}</a>` : ''}
+        ${(banner.target_url || banner.link_url) ? `<a class="btn btn-gold btn-sm" href="${esc(banner.target_url || banner.link_url)}" data-link>${esc(banner.cta_text || L(banner, 'button') || t('viewDetails'))}</a>` : ''}
       </div>
     </div>`).join('');
   const dots = list.map((_, i) => `<button data-dot="${i}" aria-label="slide ${i + 1}"></button>`).join('');
@@ -903,6 +915,27 @@ function listingCard(listing) {
       <small class="muted nowrap">${esc(listing.location || '')} · ${esc(listing.condition || '')}</small></div></a>`;
 }
 
+/* A section without content still shows a friendly next step instead of
+   disappearing and making the homepage look broken. */
+function emptySection(title, emoji, text, href, cta) {
+  return `<section class="section">
+    <div class="section-head"><div><h2>${esc(title)}</h2></div></div>
+    <div class="empty">${emoji ? `<span class="emoji">${emoji}</span>` : ''}<p>${esc(text)}</p>
+    ${href && cta ? `<a class="btn btn-ghost btn-sm mt" href="${esc(href)}" data-link>${esc(cta)}</a>` : ''}</div></section>`;
+}
+
+/* Banners may arrive as an array, a single object, or nothing at all.
+   Anything unusable is skipped so one bad row cannot break the page. */
+function bannerStrip(banners, fallbackImage = '/assets/banner-slim.svg') {
+  const list = asArray(banners).filter((b) => b && typeof b === 'object' && b.is_active !== 0 && (b.image_url || L(b, 'title')));
+  if (!list.length) return '';
+  return list.map((b) => {
+    const href = b.target_url || b.link_url || '';
+    const img = `<img src="${esc(b.image_url || fallbackImage)}" alt="${esc(L(b, 'title'))}" style="border-radius:14px;margin-bottom:.5rem;width:100%;display:block" loading="lazy" />`;
+    return href ? `<a href="${esc(href)}" data-link>${img}</a>` : img;
+  }).join('');
+}
+
 function sectionHtml(section) {
   const title = L(section, 'title');
   const subtitle = L(section, 'subtitle');
@@ -920,19 +953,30 @@ function sectionHtml(section) {
       <a href="${esc(b.link_url || '#')}" data-link><img src="${esc(b.image_url || '/assets/banner-slim.svg')}" alt="${esc(L(b, 'title'))}" style="border-radius:14px;margin-bottom:.5rem;width:100%" /></a>`).join('')}</section>`;
   }
   if (key === 'special_offers' || key === 'hot_products') {
-    if (!items.length) return '';
+    const strip = key === 'special_offers' ? bannerStrip(asArray(section.banners)) : '';
+    if (!items.length) {
+      if (strip) return `<section class="section">${head()}<div>${strip}</div></section>`;
+      return key === 'special_offers'
+        ? emptySection(title, '🎁', t('noOffersYet'), '/shopping', t('browseShop'))
+        : emptySection(title, '🛍️', t('noProductsYet'), '/shopping', t('browseShop'));
+    }
     const link = key === 'special_offers' ? '/shopping?sort=price' : '/shopping?sort=popular';
     return `<section class="section">${head(`<a href="${link}" data-link>${t('viewAll')}</a>`)}
+      ${strip ? `<div>${strip}</div>` : ''}
       <div class="grid two">${items.slice(0, 6).map((p) => productCard(p, key === 'special_offers' ? `-${Math.round(100 - ((p.sale_price || 0) / (p.price || 1)) * 100)}%` : '')).join('')}</div></section>`;
   }
   if (key === 'popular_services') {
-    if (!items.length) return '';
+    if (!items.length) return emptySection(title, '🛠️', t('noServicesYet'), '/services', t('browseServices'));
     return `<section class="section">${head(`<a href="/services" data-link>${t('viewAll')}</a>`)}
       <div class="grid two">${items.slice(0, 6).map(serviceCard).join('')}</div></section>`;
   }
   if (key === 'featured_businesses') {
-    if (!items.length) return '';
-    return `<section class="section">${head()}<div class="rail wide">${items.slice(0, 8).map((shop) => `
+    const strip = bannerStrip(asArray(section.banners));
+    if (!items.length) {
+      if (strip) return `<section class="section">${head()}<div>${strip}</div></section>`;
+      return emptySection(title, '🏬', t('noShopsYet'), '/shopping', t('browseShop'));
+    }
+    return `<section class="section">${head()}${strip ? `<div>${strip}</div>` : ''}<div class="rail wide">${items.slice(0, 8).map((shop) => `
       <a class="card" href="/shopping?shop=${shop.id}" data-link style="display:block">
         <img src="${esc(shop.cover_url || '/assets/shop.svg')}" alt="" style="border-radius:10px;aspect-ratio:16/9;object-fit:cover" loading="lazy" />
         <strong style="display:block;margin-top:.4rem;font-size:.85rem">${esc(shop.name)}</strong>
@@ -973,6 +1017,76 @@ function mountProductActions(root) {
   });
 }
 
+/* ------------------------------------------------------ install promotion */
+/* Admin-controlled install sheet. It never invents installs or rewards: the
+   button only fires the real browser prompt when Chrome offers it, otherwise
+   it opens the configured link or shows manual instructions. */
+function mountInstallPopup() {
+  const cfg = S.settings?.install_popup;
+  if (!cfg || typeof cfg !== 'object' || !cfg.enabled) return;
+  if (document.body.dataset.installShown === '1') return;
+  const repeatHours = Math.max(0, Number(cfg.repeat_after_hours) || 24);
+  const lastSeen = Number(localStorage.getItem('skp_install_at') || 0);
+  if (repeatHours > 0 && lastSeen && Date.now() - lastSeen < repeatHours * 3600 * 1000) return;
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredPrompt = event;
+  });
+  const delay = Math.max(1, Number(cfg.delay_seconds) || 3) * 1000;
+  S.timers.push(setTimeout(() => {
+    document.body.dataset.installShown = '1';
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (standalone) return;
+    const title = L(cfg, 'title');
+    const body = L(cfg, 'body');
+    const note = Number(cfg.reward_coins) > 0 ? L(cfg, 'reward_note') : '';
+    const sheet = document.createElement('div');
+    sheet.className = 'install-pop';
+    sheet.innerHTML = `<div class="install-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      ${cfg.image_url ? `<img src="${esc(cfg.image_url)}" alt="" />` : ''}
+      <div class="grow">
+        <strong>${esc(title)}</strong>
+        <p class="small muted">${esc(body)}</p>
+        ${note ? `<p class="small"><span class="pill gold">🪙</span> ${esc(note)}</p>` : ''}
+        <div class="row gap-sm mt">
+          <button class="btn btn-primary btn-sm" type="button" data-install>${esc(t('installNow'))}</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-install-close>${esc(t('installLater'))}</button>
+        </div>
+      </div></div>`;
+    const close = () => {
+      sheet.remove();
+      localStorage.setItem('skp_install_at', String(Date.now()));
+    };
+    sheet.querySelector('[data-install-close]').addEventListener('click', close);
+    sheet.querySelector('[data-install]').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice.catch(() => null);
+        deferredPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          toast(S.lang === 'bn' ? 'ইনস্টল অনুরোধ পাঠানো হয়েছে।' : 'Install request sent.');
+        }
+        close();
+        return;
+      }
+      if (cfg.install_url) {
+        window.open(cfg.install_url, '_blank', 'noopener');
+        close();
+        return;
+      }
+      sheet.querySelector('.grow').insertAdjacentHTML('beforeend', `<p class="small muted">${esc(
+        S.lang === 'bn'
+          ? 'Chrome মেনু (⋮) → “Add to Home screen” চাপুন।'
+          : 'Use the Chrome menu (⋮) → “Add to Home screen”.'
+      )}</p>`);
+    });
+    document.body.appendChild(sheet);
+    const visible = Number(cfg.visible_seconds) || 0;
+    if (visible > 0) S.timers.push(setTimeout(close, visible * 1000));
+  }, delay));
+}
+
 /* --------------------------------------------------------------- home view */
 
 async function homeView() {
@@ -980,12 +1094,14 @@ async function homeView() {
      unexpected shape: fall back to the bootstrap payload, then to an empty
      homepage. A single bad section is skipped, never the whole page. */
   let sections = [];
+  let homePayload = null;
   let homeError = null;
   try {
     const homeParams = new URLSearchParams();
     const homeLocation = activeLocationId();
     if (homeLocation) homeParams.set('location', homeLocation);
     const data = await api(`/home${homeParams.toString() ? `?${homeParams.toString()}` : ''}`);
+    homePayload = data && typeof data === 'object' ? data : null;
     sections = asArray(data.sections);
   } catch (error) {
     homeError = error;
@@ -993,7 +1109,9 @@ async function homeView() {
   }
   const heroSection = sections.find((s) => s && s.section_key === 'hero_slider');
   const heroBanners = asArray(heroSection?.banners);
-  const banners = heroBanners.length ? heroBanners : asArray(S.bannerGroups?.hero ?? S.banners);
+  const banners = heroBanners.length
+    ? heroBanners
+    : asArray(homePayload?.banners?.hero ?? S.bannerGroups?.hero ?? S.banners);
   const catSection = sections.find((s) => s && s.section_key === 'main_categories');
   const catModules = asArray(catSection?.modules);
   const modules = (catModules.length ? catModules : asArray(S.modulesList)).filter((m) => m && m.enabled !== false && m.enabled !== 0);
@@ -1035,6 +1153,7 @@ async function homeView() {
     mount(root) {
       mountHero(root, interval);
       mountProductActions(root);
+      mountInstallPopup();
       root.addEventListener('click', (event) => {
         const add = event.target.closest('[data-quick-add]');
         if (add) { event.preventDefault(); }
