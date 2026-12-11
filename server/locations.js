@@ -215,6 +215,27 @@ export function addressSnapshot(ids = {}) {
 
 /* ------------------------------------------------------------------ seeding */
 
+/* The slug index is unique per (country, type, slug) because a public URL must
+   be stable. Bangladesh really does repeat names ("Sadar" upazila exists in many
+   districts), so a colliding slug gets its parent name appended, then a short
+   suffix as a last resort. */
+function uniqueSlug(type, nameEn, parentId) {
+  const base = slugify(nameEn, 'area');
+  const taken = (candidate) =>
+    Boolean(get('SELECT 1 FROM locations WHERE country_code=? AND type=? AND slug=?', 'BD', type, candidate));
+  if (!taken(base)) return base;
+  const parentName = parentId ? get('SELECT name_en FROM locations WHERE id=?', parentId)?.name_en : null;
+  if (parentName) {
+    const withParent = `${base}-${slugify(parentName, 'area')}`.slice(0, 80);
+    if (!taken(withParent)) return withParent;
+  }
+  for (let i = 0; i < 40; i += 1) {
+    const candidate = `${base}-${Math.random().toString(16).slice(2, 6)}`;
+    if (!taken(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
+
 function ensureLocation(parentId, type, nameEn, nameBn, { lat = null, lng = null, code = null, sortOrder = 0 } = {}) {
   const existing = parentId
     ? get('SELECT id FROM locations WHERE parent_id=? AND type=? AND name_en=?', parentId, type, nameEn)
@@ -224,7 +245,7 @@ function ensureLocation(parentId, type, nameEn, nameBn, { lat = null, lng = null
   run(
     `INSERT INTO locations (id, parent_id, country_code, type, name_bn, name_en, slug, code, lat, lng, sort_order)
      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    id, parentId, 'BD', type, nameBn, nameEn, slugify(nameEn, 'area'), code, lat, lng, sortOrder
+    id, parentId, 'BD', type, nameBn, nameEn, uniqueSlug(type, nameEn, parentId), code, lat, lng, sortOrder
   );
   return id;
 }
