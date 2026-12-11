@@ -302,7 +302,15 @@ adminRouter.get('/overview', (req, res) => {
       return acc;
     }, {}),
     settings: {
-      site: setting('site', {}),
+      /* The console edits one `site` section. Until the owner saves it the
+         section is derived from the flat public keys, so the editor always
+         opens with the live values instead of an empty form. */
+      site: setting('site', null) || {
+        brand: setting('brand', {}),
+        contact: setting('contact', {}),
+        social: setting('social', {}),
+        seo: setting('seo', {}),
+      },
       seo: setting('seo', {}),
       commerce: setting('commerce', {}),
       theme: setting('theme', {}),
