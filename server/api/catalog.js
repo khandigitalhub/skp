@@ -2,6 +2,7 @@ import express from 'express';
 import { all, get } from '../db.js';
 import { intOr, HttpError, oneOf, jsonObject } from '../security.js';
 import { ok, pageParams, paged, parseJsonField, publicSettings, moduleEnabled } from '../lib/http.js';
+import { locationClause, coverageClause, locationById, labelOf } from '../locations.js';
 import { loadTranslations } from '../i18n.js';
 import { integrationStatus } from '../services/notify.js';
 
@@ -191,6 +192,14 @@ catalogRouter.get('/products', (req, res) => {
     params.push(req.query.shop);
   }
   if (req.query.offers === '1') where.push('p.sale_price IS NOT NULL AND p.sale_price > 0');
+  /* Location filter: a product is available in an area when its shop sits in
+     that area (or a parent of it) or when the shop explicitly delivers there. */
+  if (req.query.location) {
+    const inArea = locationClause('sh.location_id', String(req.query.location));
+    const covers = coverageClause('sh.coverage', String(req.query.location));
+    where.push(`(${inArea.sql} OR ${covers.sql})`);
+    params.push(...inArea.params, ...covers.params);
+  }
   const order = {
     newest: 'p.created_at DESC',
     price_asc: 'COALESCE(p.sale_price, p.price) ASC',
@@ -255,6 +264,12 @@ catalogRouter.get('/services', (req, res) => {
   if (req.query.category) {
     where.push('s.category_id=?');
     params.push(req.query.category);
+  }
+  if (req.query.location) {
+    const inArea = locationClause('s.location_id', String(req.query.location));
+    const covers = coverageClause('s.coverage', String(req.query.location));
+    where.push(`(${inArea.sql} OR ${covers.sql})`);
+    params.push(...inArea.params, ...covers.params);
   }
   const clause = `WHERE ${where.join(' AND ')}`;
   const rows = all(
