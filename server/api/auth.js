@@ -194,7 +194,7 @@ export function addressRouter() {
     if (!phone) throw new HttpError(400, 'invalid_phone');
     const street = str(body.street, { max: 300, field: 'street', required: true });
     const district = str(body.district, { max: 120, field: 'district', required: true });
-    const id = run(
+    const rowid = run(
       `INSERT INTO user_addresses(user_id, label, recipient, phone, alt_phone, country, division, district, thana, area, street, postcode, instructions, is_default)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       req.user.id,
@@ -212,12 +212,13 @@ export function addressRouter() {
       str(body.instructions, { max: 300 }) || null,
       body.is_default ? 1 : 0
     ).lastInsertRowid;
+    const created = get('SELECT * FROM user_addresses WHERE rowid=?', rowid);
     if (body.is_default) {
-      run('UPDATE user_addresses SET is_default=0 WHERE user_id=? AND id<>?', req.user.id, id);
-    } else if (!get('SELECT 1 AS x FROM user_addresses WHERE user_id=? AND id<>?', req.user.id, id)) {
-      run('UPDATE user_addresses SET is_default=1 WHERE id=?', id);
+      run('UPDATE user_addresses SET is_default=0 WHERE user_id=? AND id<>?', req.user.id, created.id);
+    } else if (!get('SELECT 1 AS x FROM user_addresses WHERE user_id=? AND id<>?', req.user.id, created.id)) {
+      run('UPDATE user_addresses SET is_default=1 WHERE id=?', created.id);
     }
-    return ok(res, { address: get('SELECT * FROM user_addresses WHERE id=?', id) }, 201);
+    return ok(res, { address: get('SELECT * FROM user_addresses WHERE id=?', created.id) }, 201);
   });
 
   router.delete('/:id', (req, res) => {

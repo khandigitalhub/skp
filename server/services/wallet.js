@@ -113,13 +113,15 @@ export function requestWithdrawal(userId, { amount, method, payoutDetails }) {
   const { available } = balances(userId);
   if (value > available) throw new HttpError(400, 'insufficient_balance', { available });
   return tx(() => {
-    const id = run(
+    const rowid = run(
       `INSERT INTO withdrawals(user_id, amount, method, payout_details, status) VALUES(?,?,?,?,'pending')`,
       userId,
       value,
       method,
       JSON.stringify(payoutDetails || {})
     ).lastInsertRowid;
+    const withdrawal = get('SELECT * FROM withdrawals WHERE rowid=?', rowid);
+    const id = withdrawal.id;
     post(userId, {
       entryType: 'withdrawal_hold',
       bucket: 'available',
@@ -136,7 +138,7 @@ export function requestWithdrawal(userId, { amount, method, payoutDetails }) {
       referenceId: String(id),
       description: 'Withdrawal awaiting finance review',
     });
-    return get('SELECT * FROM withdrawals WHERE id=?', id);
+    return withdrawal;
   });
 }
 
