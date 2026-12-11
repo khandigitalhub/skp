@@ -54,7 +54,7 @@ marketplaceRouter.post('/bookings', requireAuth, (req, res) => {
     link: '/provider/bookings',
     kind: 'booking',
   });
-  return ok(res, { booking: get('SELECT * FROM bookings WHERE id=?', id) }, 201);
+  return ok(res, { booking: get('SELECT * FROM bookings WHERE rowid=?', id) }, 201);
 });
 
 marketplaceRouter.get('/bookings', requireAuth, (req, res) => {
@@ -174,7 +174,7 @@ marketplaceRouter.post('/listings', requireAuth, rateLimit('listing', { limit: 2
       kind: 'admin',
     });
   }
-  return ok(res, { listing: get('SELECT * FROM listings WHERE id=?', id) }, 201);
+  return ok(res, { listing: get('SELECT * FROM listings WHERE rowid=?', id) }, 201);
 });
 
 marketplaceRouter.get('/my/listings', requireAuth, (req, res) => {
@@ -376,7 +376,7 @@ marketplaceRouter.post('/cpa/leads', requireAuth, rateLimit('cpa-lead', { limit:
       kind: 'cpa',
     });
   }
-  return ok(res, { lead: get('SELECT * FROM campaign_leads WHERE id=?', id) }, 201);
+  return ok(res, { lead: get('SELECT * FROM campaign_leads WHERE rowid=?', id) }, 201);
 });
 
 marketplaceRouter.get('/cpa/leads', requireAuth, (req, res) => {

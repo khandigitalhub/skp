@@ -408,7 +408,7 @@ shoppingRouter.post('/seller/shop', requireAuth, (req, res) => {
   if (!get("SELECT 1 AS x FROM user_roles WHERE user_id=? AND role_key='seller'", req.user.id)) {
     run("INSERT INTO user_roles(user_id, role_key, status, approved_at) VALUES(?, 'seller', 'approved', datetime('now'))", req.user.id);
   }
-  return ok(res, { shop: get('SELECT * FROM shops WHERE id=?', id) }, 201);
+  return ok(res, { shop: get('SELECT * FROM shops WHERE rowid=?', id) }, 201);
 });
 
 shoppingRouter.get('/seller/products', requireAuth, (req, res) => {
@@ -492,5 +492,5 @@ shoppingRouter.post('/reviews', requireAuth, rateLimit('review', { limit: 20, wi
     const agg = get(`SELECT AVG(rating) AS avg, COUNT(*) AS c FROM reviews WHERE target_type=? AND target_id=? AND status='visible'`, targetType, targetId);
     run(`UPDATE ${table} SET rating=?, rating_count=? WHERE id=?`, Number(agg.avg || 0), agg.c, targetId);
   }
-  return ok(res, { review: get('SELECT * FROM reviews WHERE id=?', id) }, 201);
+  return ok(res, { review: get('SELECT * FROM reviews WHERE rowid=?', id) }, 201);
 });
