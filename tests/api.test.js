@@ -204,7 +204,7 @@ test('dynamic form builder creates a form that users can submit', async () => {
       field_key: 'nickname',
       label_en: 'Nickname',
       label_bn: 'ডাকনাম',
-      field_type_placeholder: undefined,
+      type: 'text',
       is_required: 1,
       placeholder_en: 'Your nickname',
       placeholder_bn: 'আপনার ডাকনাম',
