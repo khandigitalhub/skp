@@ -6,7 +6,7 @@ bootstrap();
 
 const app = createApp();
 const server = app.listen(config.port, '0.0.0.0', () => {
-  console.log(`[skp] listening on http://0.0.0.0:${config.port} (${config.env})`);
+  console.log(`[skp] listening on http://0.0.0.0:${config.port} (${config.isProduction ? 'production' : 'development'})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
