@@ -537,6 +537,11 @@ function seedDemoContent() {
   if (get('SELECT 1 AS ok FROM products WHERE is_demo=1 LIMIT 1')) return;
 
   const cat = (module, slug) => get('SELECT id FROM categories WHERE module_key=? AND slug=?', module, slug)?.id || null;
+  // Demo content is spread over real areas so the location filter is demonstrable.
+  const dhakaArea = findLocation({ division: 'Dhaka', district: 'Dhaka', upazila: 'Mohammadpur' });
+  const dhakaDistrict = findLocation({ division: 'Dhaka', district: 'Dhaka' });
+  const ctgDistrict = findLocation({ division: 'Chattogram', district: 'Chattogram' });
+  const bdCountry = get("SELECT id FROM locations WHERE type='country' AND country_code='BD'");
   // Demo listings and services need an owner row; this account cannot be logged
   // into (random secret) and is only referenced by is_demo content.
   let demoOwner = get("SELECT id FROM users WHERE phone='01700000099'");
@@ -553,8 +558,7 @@ function seedDemoContent() {
   }
 
   const demoProducts = [
-    ['Wireless Headphones', 'Noise-cancelling over-ear headphones', 199000, 149000, 25, 'mobile-accessories', '/assets/product-headphones.svg'],
-    ['Smart Watch Series 5', 'Fitness and notification smart watch', 245000, 185000, 18, 'electronics', '/assets/product-watch.svg'],
+    ['Wireless Headphones', 'Noise-cancelling over-ear headphones', 199000, 149000, 25, 'mobile-accessories', '/assets/product-headphones.svg'],    ['Smart Watch Series 5', 'Fitness and notification smart watch', 245000, 185000, 18, 'electronics', '/assets/product-watch.svg'],
     ['Smartphone 8GB/128GB', 'Everyday smartphone with 50MP camera', 1499000, 1299000, 12, 'mobile-accessories', '/assets/product-phone.svg'],
     ['Non-stick Cookware Set', '5-piece cookware set for daily cooking', 320000, 259000, 30, 'home-furniture', '/assets/product-cookware.svg'],
     ['Cotton Panjabi', 'Comfortable cotton panjabi for men', 189000, 139000, 40, 'fashion', '/assets/product-panjabi.svg'],

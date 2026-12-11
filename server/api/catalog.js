@@ -323,6 +323,11 @@ catalogRouter.get('/listings', (req, res) => {
     where.push('l.condition=?');
     params.push(req.query.condition);
   }
+  if (req.query.location) {
+    const inArea = locationClause('l.location_id', String(req.query.location));
+    where.push(inArea.sql);
+    params.push(...inArea.params);
+  }
   const clause = `WHERE ${where.join(' AND ')}`;
   const rows = all(
     `SELECT l.*, c.name_en AS category_en, c.name_bn AS category_bn
@@ -364,6 +369,15 @@ catalogRouter.get('/campaigns', (req, res) => {
   if (req.query.q) {
     where.push('(c.title LIKE ? OR c.description LIKE ?)');
     params.push(`%${req.query.q}%`, `%${req.query.q}%`);
+  }
+  /* Campaigns without any target row are country-wide and stay visible. */
+  if (req.query.location) {
+    const inArea = locationClause('cl.location_id', String(req.query.location));
+    where.push(
+      `(NOT EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id)
+        OR EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id AND ${inArea.sql}))`
+    );
+    params.push(...inArea.params);
   }
   const clause = `WHERE ${where.join(' AND ')}`;
   const rows = all(
