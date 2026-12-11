@@ -6,7 +6,7 @@
 import express from 'express';
 import { get, run } from '../db.js';
 import { ok, pageParams } from '../lib/http.js';
-import { requireAuth, str, oneOf, HttpError } from '../security.js';
+import { requireAuth, requirePermission, str, oneOf, HttpError } from '../security.js';
 import {
   LOCATION_TYPES,
   TYPE_LABEL,
