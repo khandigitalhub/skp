@@ -645,7 +645,8 @@ function areaChip() {
     </div>`;
 }
 
-async function openLocationPicker() {
+async function openLocationPicker(opts = {}) {
+  const onPick = typeof opts?.onPick === 'function' ? opts.onPick : null;
   let trail = [];
   let currentItems = [];
   let suggestion = null;
@@ -713,6 +714,11 @@ async function openLocationPicker() {
 
       const choose = async (pick) => {
         if (busy) return;
+        if (onPick) {
+          onPick(pick);
+          closeModal();
+          return;
+        }
         busy = true;
         try {
           await setLocation(pick, { silent: true });
@@ -1319,6 +1325,19 @@ async function checkoutView() {
   };
 }
 
+/* A location field inside any form: the picker writes the chosen id into a
+   hidden input, so the same markup works for addresses, listings and services. */
+function locationFieldHtml(label) {
+  const has = Boolean(S.location?.id);
+  return `<div class="field" data-locfield>
+    <label>${esc(label || t('areaFilter'))}</label>
+    <button class="btn btn-ghost btn-block loc-pick" type="button" data-locfield-pick>
+      <span data-locfield-label>${esc(has ? locationLabelText() : t('chooseArea'))}</span>
+    </button>
+    <input type="hidden" name="location_id" value="${esc(S.location?.id || '')}" />
+  </div>`;
+}
+
 function addressPreviewHtml() {
   const latest = S.onboarding?.address;
   if (!latest) {
@@ -1337,6 +1356,7 @@ async function addressModal(onSaved) {
   openModal({
     title: t('deliveryAddress'),
     body: `<form id="addressForm" novalidate>${fields.map((f) => fieldHtml(f, values[f.field_key])).join('')}
+      ${locationFieldHtml(t('deliveryAddress'))}
       <button class="btn btn-primary btn-block" type="submit">${t('save')}</button></form>`,
     onMount(modal, close) {
       bindForm(modal.querySelector('#addressForm'), 'address', (result) => {
@@ -1532,6 +1552,7 @@ async function providerView() {
             <select name="price_unit"><option value="job">job</option><option value="hour">hour</option><option value="day">day</option><option value="visit">visit</option></select></div>
           <div class="field"><label>${S.lang === 'bn' ? 'ক্যাটাগরি আইডি' : 'Category ID'}</label><input name="category_id" /></div>
           <div class="field"><label>${S.lang === 'bn' ? 'এলাকা' : 'Service area'}</label><input name="service_area" /></div>
+          ${locationFieldHtml(S.lang === 'bn' ? 'সেবা এলাকা' : 'Service area')}
           <div class="field"><label>${t('description')}</label><textarea name="description"></textarea></div>
           <button class="btn btn-primary btn-block" type="submit">${t('save')}</button>
         </form></div>
@@ -1552,6 +1573,7 @@ async function providerView() {
               price_unit: form.price_unit.value,
               category_id: form.category_id.value.trim() || undefined,
               service_area: form.service_area.value.trim(),
+              location_id: form.location_id?.value || null,
               description: form.description.value.trim(),
             },
           });
@@ -1685,6 +1707,7 @@ async function sellView() {
         <div class="field"><label>${t('condition')}</label><select name="condition">
           <option value="used">used</option><option value="new">new</option><option value="refurbished">refurbished</option></select></div>
         <div class="field"><label>${t('location')} <span class="req">*</span></label><input name="location" required maxlength="200" /></div>
+        ${locationFieldHtml(t('areaFilter'))}
         <div class="field"><label>${t('description')}</label><textarea name="description" maxlength="4000"></textarea></div>
         <div class="field"><label>${S.lang === 'bn' ? 'ছবির লিংক (প্রতি লাইনে একটি)' : 'Image URLs (one per line)'}</label>
           <textarea name="images" placeholder="/assets/listing.svg"></textarea></div>
@@ -1704,6 +1727,7 @@ async function sellView() {
               category_id: form.category_id.value,
               condition: form.condition.value,
               location: form.location.value.trim(),
+              location_id: form.location_id?.value || null,
               description: form.description.value.trim(),
               images: form.images.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 8),
               negotiable: form.negotiable.checked,
@@ -1998,6 +2022,7 @@ async function accountView() {
           <div class="field"><label>${t('language')}</label><select name="language">
             <option value="bn" ${user.language === 'bn' ? 'selected' : ''}>বাংলা</option>
             <option value="en" ${user.language === 'en' ? 'selected' : ''}>English</option></select></div>
+          ${areaChip()}
           <button class="btn btn-primary btn-block" type="submit">${t('save')}</button>
         </form></div>
       <div class="card"><h3>${t('addressBook')}</h3>
@@ -2490,6 +2515,19 @@ function wireShell() {
 
   document.addEventListener('click', async (event) => {
     const areaBtn = event.target.closest('[data-open-area]');
+    const locFieldBtn = event.target.closest('[data-locfield-pick]');
+    if (locFieldBtn) {
+      const wrap = locFieldBtn.closest('[data-locfield]');
+      openLocationPicker({
+        onPick(pick) {
+          const hidden = wrap?.querySelector('input[name="location_id"]');
+          const label = wrap?.querySelector('[data-locfield-label]');
+          if (hidden) hidden.value = pick.id;
+          if (label) label.textContent = pick.label;
+        },
+      });
+      return;
+    }
     if (areaBtn) {
       event.preventDefault();
       openLocationPicker();
