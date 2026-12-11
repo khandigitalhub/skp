@@ -59,6 +59,35 @@ export function bannerGroup(groupKey) {
   return { ...(group || { group_key: key, is_active: 1 }), group_key: key, items: activeBanners(key) };
 }
 
+/* Seed data and the Admin builder have used different names for the same
+   section over time (categories vs main_categories, hot_offers vs hot_products).
+   Normalising the key here means every existing database renders correctly and
+   the client only ever sees canonical keys. */
+const SECTION_ALIASES = {
+  categories: 'main_categories',
+  category_grid: 'main_categories',
+  main_categories: 'main_categories',
+  hero: 'hero_slider',
+  hero_banner: 'hero_slider',
+  hero_slider: 'hero_slider',
+  hot_offers: 'hot_products',
+  hot_products: 'hot_products',
+  popular_products: 'hot_products',
+  featured_business: 'featured_businesses',
+  featured_businesses: 'featured_businesses',
+  special_offer: 'special_offers',
+  special_offers: 'special_offers',
+  slim_ad: 'slim_ad',
+  slim_banner: 'slim_ad',
+  cpa_promotions: 'cpa_promotions',
+  popular_services: 'popular_services',
+};
+
+export function canonicalSectionKey(key) {
+  const value = String(key || '').trim().toLowerCase();
+  return SECTION_ALIASES[value] || value;
+}
+
 function productCard(row) {
   return {
     ...row,
@@ -116,11 +145,16 @@ catalogRouter.get('/home', (req, res) => {
   const businessCov = coverageClause('s.coverage', areaId);
   const campaignIn = locationClause('cl.location_id', areaId);
   const payload = [];
+  const seen = new Set();
   for (const section of sections) {
+    const key = canonicalSectionKey(section.section_key);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     const config = parseJsonField(section.config, {});
     const limit = intOr(config.limit, 8, { min: 1, max: 24 });
     const base = {
-      section_key: section.section_key,
+      section_key: key,
+      raw_key: section.section_key,
       title_en: section.title_en,
       title_bn: section.title_bn,
       subtitle_en: section.subtitle_en,
@@ -128,15 +162,15 @@ catalogRouter.get('/home', (req, res) => {
       layout: section.layout,
       config,
     };
-    if (section.section_key === 'hero_slider') {
+    if (key === 'hero_slider') {
       payload.push({ ...base, banners: activeBanners(typeof config.banner_group === 'string' ? config.banner_group : 'hero') });
-    } else if (section.section_key === 'main_categories') {
+    } else if (key === 'main_categories') {
       payload.push({
         ...base,
         modules: all('SELECT * FROM feature_flags WHERE enabled=1 ORDER BY sort_order'),
         categories: Object.fromEntries(moduleKeys().map((key) => [key, categoryTree(key)])),
       });
-    } else if (section.section_key === 'popular_services') {
+    } else if (key === 'popular_services') {
       payload.push({
         ...base,
         items: all(
@@ -148,20 +182,21 @@ catalogRouter.get('/home', (req, res) => {
           limit
         ),
       });
-    } else if (section.section_key === 'hot_products' || section.section_key === 'special_offers') {
-      const where = section.section_key === 'special_offers' ? 'AND p.sale_price IS NOT NULL AND p.sale_price > 0' : '';
+    } else if (key === 'hot_products' || key === 'special_offers') {
+      const where = key === 'special_offers' ? 'AND p.sale_price IS NOT NULL AND p.sale_price > 0' : '';
       const areaFilter = areaId ? `AND (${shopIn.sql} OR ${shopCov.sql})` : '';
       payload.push({
         ...base,
         items: all(
           `SELECT p.*, sh.name AS shop_name FROM products p LEFT JOIN shops sh ON sh.id=p.shop_id
             WHERE p.status='active' ${where} ${areaFilter}
-            ORDER BY ${section.section_key === 'special_offers' ? 'p.sale_price' : 'p.sold_count DESC, p.rating DESC'} LIMIT ?`,
+            ORDER BY ${key === 'special_offers' ? 'p.sale_price' : 'p.sold_count DESC, p.rating DESC'} LIMIT ?`,
           ...(areaId ? [...shopIn.params, ...shopCov.params] : []),
           limit
         ).map(productCard),
+        banners: activeBanners(key === 'special_offers' ? 'special_offers' : 'product_promotions'),
       });
-    } else if (section.section_key === 'featured_businesses') {
+    } else if (key === 'featured_businesses') {
       payload.push({
         ...base,
         items: all(
@@ -171,10 +206,11 @@ catalogRouter.get('/home', (req, res) => {
           ...(areaId ? [...businessIn.params, ...businessCov.params] : []),
           limit
         ),
+        banners: activeBanners('featured_business'),
       });
-    } else if (section.section_key === 'slim_ad') {
+    } else if (key === 'slim_ad') {
       payload.push({ ...base, banners: activeBanners(typeof config.banner_group === 'string' ? config.banner_group : 'slim_ad') });
-    } else if (section.section_key === 'cpa_promotions') {
+    } else if (key === 'cpa_promotions') {
       const areaFilter = areaId
         ? `AND (NOT EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id)
              OR EXISTS (SELECT 1 FROM campaign_locations cl WHERE cl.campaign_id=c.id AND ${campaignIn.sql}))`
@@ -193,7 +229,30 @@ catalogRouter.get('/home', (req, res) => {
       payload.push({ ...base, items: [] });
     }
   }
-  return ok(res, { sections: payload });
+  /* The hero slider is mandatory: older databases have no hero_slider row, so
+     the group is synthesised from the hero banner group instead of rendering
+     a homepage without its main visual. */
+  if (!seen.has('hero_slider')) {
+    payload.unshift({
+      section_key: 'hero_slider',
+      raw_key: 'hero_slider',
+      title_en: 'Hero Slider',
+      title_bn: 'হিরো স্লাইডার',
+      subtitle_en: '',
+      subtitle_bn: '',
+      layout: 'banner',
+      config: { interval_seconds: 5000 },
+      banners: activeBanners('hero'),
+    });
+  }
+  return ok(res, {
+    sections: payload,
+    banners: {
+      hero: bannerGroup('hero'),
+      slim_ad: bannerGroup('slim_ad'),
+      featured: bannerGroup('featured_business'),
+    },
+  });
 });
 
 /* ----------------------------------------------------------------- products */
