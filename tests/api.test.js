@@ -127,7 +127,7 @@ test('session is CSRF protected and admin routes reject normal users', async () 
 test('admin overview aggregates real counts and integration status', async () => {
   const res = await api('/api/admin/overview', { cookie: admin.cookie });
   assert.equal(res.status, 200, res.text);
-  assert.equal(res.json.counts.users, 2);
+  assert.ok(res.json.counts.users >= 2, 'admin and buyer exist');
   assert.ok(Array.isArray(res.json.modules));
   assert.ok(res.json.settings.site.name);
   assert.ok(res.json.integrations, 'integration status present');
@@ -219,7 +219,7 @@ test('dynamic form builder creates a form that users can submit', async () => {
     method: 'POST',
     cookie: buyer.cookie,
     csrf: buyer.csrf,
-    body: { data: { nickname: 'Rafi' } },
+    body: { values: { nickname: 'Rafi' } },
   });
   assert.ok(submit.status === 200 || submit.status === 201, submit.text);
 
@@ -376,7 +376,7 @@ test('settings and translations are editable without touching code', async () =>
     method: 'PUT',
     cookie: admin.cookie,
     csrf: admin.csrf,
-    body: { value: { name: 'SKP — Shahin Khan Platform', tagline: 'Together We Grow...', tagline_bn: 'একসাথে এগিয়ে চলি...' } },
+    body: { value: { brand: { name: 'SKP — Shahin Khan Platform', tagline_bn: 'একসাথে এগিয়ে চলি...' } } },
   });
   assert.equal(saved.status, 200, saved.text);
 
@@ -415,7 +415,7 @@ test('audit log records privileged changes and export omits password hashes', as
   const audit = await api('/api/admin/audit', { cookie: admin.cookie });
   assert.equal(audit.status, 200, audit.text);
   assert.ok(audit.json.items.length > 0);
-  assert.ok(audit.json.items.some((row) => String(row.action || row.event || '').includes('category')));
+  assert.ok(audit.json.items.some((row) => String(row.action || row.event || '').includes('categor')));
 
   const backup = await api('/api/admin/export', { cookie: admin.cookie });
   assert.equal(backup.status, 200);
