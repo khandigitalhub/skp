@@ -1,0 +1,23 @@
+# SKP Final Acceptance Checklist
+- [ ] Root URL opens public Home without login.
+- [ ] Protected actions require login/register and return to intended action.
+- [ ] One account can hold multiple approved roles.
+- [ ] Header: Menu, SKP/tagline, Support, Notification, Profile.
+- [ ] Search row has one Location selector.
+- [ ] Categories exactly: Shopping, Service, Buy & Sell, CPA Marketing, Others.
+- [ ] Popular Services, Products/Hot Offers, Special Offers have distinct layouts.
+- [ ] Bottom nav: My Orders, Wallet, Home, My Offer, More.
+- [ ] Secure registration/login/logout/password reset.
+- [ ] `/shahin28` requires server-side Admin role; password not in frontend.
+- [ ] Admin edits site name, tagline, logo, theme and changes persist.
+- [ ] Admin adds/edits/reorders/hides categories and homepage sections.
+- [ ] Admin uploads/replaces/reorders banners and sets independent custom-second timers.
+- [ ] Shopping cart/checkout/orders/stock actually work.
+- [ ] Service booking lifecycle actually works.
+- [ ] Buy & Sell listing/moderation actually works.
+- [ ] CPA tracking/lead validation/commission ledger actually works.
+- [ ] Wallet uses ledger; withdrawal approval and audit log work.
+- [ ] RLS/server authorization protects all private data.
+- [ ] Backups configured and restore test completed.
+- [ ] ZIP excludes secrets; environment and deployment guides supplied.
+- [ ] Test report shows passed/failed/not configured honestly.
