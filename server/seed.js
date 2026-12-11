@@ -540,6 +540,11 @@ function seedDemoContent() {
   // into (random secret) and is only referenced by is_demo content.
   let demoOwner = get("SELECT id FROM users WHERE phone='01700000099'");
   if (!demoOwner) {
+    run(
+      `INSERT INTO users(phone,password_hash,full_name,country,language,status,user_code)
+       VALUES('01700000099',?,'SKP Demo Provider','BD','bn','active','SKP-DEMO-OWNER')`,
+      hashPassword(crypto.randomBytes(24).toString('hex'))
+    );
     const ownerId = get("SELECT id FROM users WHERE phone='01700000099'").id;
     run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'service_provider')", ownerId);
     run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'individual_lister')", ownerId);

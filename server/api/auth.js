@@ -63,13 +63,14 @@ authRouter.post(
 
     if (get('SELECT 1 AS x FROM users WHERE phone=?', phone)) throw new HttpError(409, 'phone_taken');
 
-    const userId = run(
+    run(
       `INSERT INTO users(user_code, phone, password_hash, language, country) VALUES(?,?,?,?,'BD')`,
       uniqueUserCode(),
       phone,
       hashPassword(password),
       language
-    ).lastInsertRowid;
+    );
+    const userId = get('SELECT id FROM users WHERE phone=?', phone).id;
 
     run(
       "INSERT INTO user_roles(user_id, role_key, status) VALUES(?, 'buyer', 'approved')",
