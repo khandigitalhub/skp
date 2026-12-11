@@ -1502,6 +1502,7 @@ async function serviceView([id]) {
           <div class="field"><label>${t('address')} <span class="req">*</span></label>
             <textarea name="address" required maxlength="400"></textarea></div>
           <div class="field"><label>${t('description')}</label><textarea name="description" maxlength="1000"></textarea></div>
+          ${locationFieldHtml(S.lang === 'bn' ? 'সেবার এলাকা' : 'Service area')}
           <button class="btn btn-primary btn-block" type="submit">${t('bookNow')}</button>
         </form>
       </div>
@@ -1520,6 +1521,7 @@ async function serviceView([id]) {
               service_id: service.id,
               requested_at: form.requested_at.value,
               address: form.address.value.trim(),
+              location_id: form.location_id?.value || null,
               description: form.description.value.trim(),
             },
           });
