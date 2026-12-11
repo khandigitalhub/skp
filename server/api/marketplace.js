@@ -132,7 +132,7 @@ marketplaceRouter.post('/provider/services', requireAuth, (req, res) => {
     str(req.body?.image_url, { max: 500 }) || null,
     req.body?.is_emergency ? 1 : 0
   ).lastInsertRowid;
-  return ok(res, { service: get('SELECT * FROM services WHERE id=?', id) }, 201);
+  return ok(res, { service: get('SELECT * FROM services WHERE rowid=?', id) }, 201);
 });
 
 /* ------------------------------------------------------------- classifieds */
@@ -281,7 +281,7 @@ marketplaceRouter.post('/cpa/links', requireAuth, (req, res) => {
     code,
     subId
   ).lastInsertRowid;
-  return ok(res, { link: get('SELECT * FROM tracking_links WHERE id=?', id) }, 201);
+  return ok(res, { link: get('SELECT * FROM tracking_links WHERE rowid=?', id) }, 201);
 });
 
 /** Public click tracker. Records the click and forwards to the campaign landing page. */
@@ -448,7 +448,7 @@ marketplaceRouter.post('/support/tickets', requireAuth, rateLimit('support', { l
     link: '/shahin28?tab=support',
     kind: 'admin',
   });
-  return ok(res, { ticket: get('SELECT * FROM support_tickets WHERE id=?', id) }, 201);
+  return ok(res, { ticket: get('SELECT * FROM support_tickets WHERE rowid=?', id) }, 201);
 });
 
 marketplaceRouter.get('/support/tickets', requireAuth, (req, res) => {

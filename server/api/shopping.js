@@ -445,7 +445,7 @@ shoppingRouter.post('/seller/products', requireAuth, (req, res) => {
     JSON.stringify(Array.isArray(req.body?.images) ? req.body.images.slice(0, 6) : []),
     intOr(req.body?.delivery_fee, 0, { min: 0, max: 100000 })
   ).lastInsertRowid;
-  return ok(res, { product: get('SELECT * FROM products WHERE id=?', id) }, 201);
+  return ok(res, { product: get('SELECT * FROM products WHERE rowid=?', id) }, 201);
 });
 
 shoppingRouter.patch('/seller/products/:id', requireAuth, (req, res) => {
