@@ -324,9 +324,19 @@ adminRouter.get('/settings', requirePermission('settings'), (req, res) => {
 
 adminRouter.put('/settings/:key', requirePermission('settings'), (req, res) => {
   const key = str(req.params.key, { max: 60, field: 'key', required: true });
-  const value = jsonObject(req.body?.value ?? req.body, {});
-  const isPublic = req.body?.is_public === undefined ? 1 : req.body.is_public ? 1 : 0;
   const before = get('SELECT * FROM site_settings WHERE setting_key=?', key);
+  /* Partial saves must never wipe a section the Admin did not touch: merge one
+     level deep, so editing `brand` keeps `contact`, `social` and `seo` intact. */
+  const current = before ? parseJson(before.setting_value, {}) : {};
+  const incoming = jsonObject(req.body?.value ?? req.body, {});
+  const value = { ...current };
+  for (const [field, entry] of Object.entries(incoming)) {
+    value[field] =
+      entry && typeof entry === 'object' && !Array.isArray(entry) && current[field] && typeof current[field] === 'object'
+        ? { ...current[field], ...entry }
+        : entry;
+  }
+  const isPublic = req.body?.is_public === undefined ? 1 : req.body.is_public ? 1 : 0;
   run(
     `INSERT INTO site_settings(setting_key, setting_value, is_public, updated_by, updated_at)
      VALUES(?,?,?,?,datetime('now'))
@@ -454,9 +464,11 @@ function coerceField(body, { partial = false } = {}) {
 adminRouter.post('/forms', requirePermission('forms'), (req, res) => {
   const formKey = str(req.body?.form_key, { max: 60, field: 'form_key', required: true }).toLowerCase().replace(/[^a-z0-9_]/g, '_');
   if (get('SELECT 1 AS x FROM form_definitions WHERE form_key=?', formKey)) throw new HttpError(409, 'form_exists');
-  const id = run(
-    `INSERT INTO form_definitions(form_key, module_key, stage, role_key, title_en, title_bn, description_en, description_bn, version, is_active)
-     VALUES(?,?,?,?,?,?,?,?,1,?)`,
+  const id = crypto.randomBytes(16).toString('hex');
+  run(
+    `INSERT INTO form_definitions(id, form_key, module_key, stage, role_key, title_en, title_bn, description_en, description_bn, version, is_active)
+     VALUES(?,?,?,?,?,?,?,?,?,1,?)`,
+    id,
     formKey,
     str(req.body?.module_key, { max: 40 }) || 'shopping',
     str(req.body?.stage, { max: 40 }) || 'first_use',
@@ -466,8 +478,8 @@ adminRouter.post('/forms', requirePermission('forms'), (req, res) => {
     str(req.body?.description_en, { max: 500 }) || '',
     str(req.body?.description_bn, { max: 500 }) || '',
     req.body?.is_active === false ? 0 : 1
-  ).lastInsertRowid;
-  audit(req, 'form.create', 'form_definitions', String(id), null, req.body);
+  );
+  audit(req, 'form.create', 'form_definitions', id, null, req.body);
   return ok(res, { form: get('SELECT * FROM form_definitions WHERE id=?', id) }, 201);
 });
 
@@ -933,15 +945,17 @@ adminRouter.post('/media', requirePermission('content'), (req, res) => {
   const name = `${crypto.randomBytes(12).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(config.uploadDir, name), buffer);
   const url = `/uploads/${name}`;
-  const id = run(
-    'INSERT INTO media_assets(owner_id, url, mime_type, size_bytes, visibility) VALUES(?,?,?,?,?)',
+  const id = crypto.randomBytes(16).toString('hex');
+  run(
+    'INSERT INTO media_assets(id, owner_id, url, mime_type, size_bytes, visibility) VALUES(?,?,?,?,?,?)',
+    id,
     req.user.id,
     url,
     match[1],
     buffer.length,
     'public'
-  ).lastInsertRowid;
-  audit(req, 'media.upload', 'media_assets', String(id), null, { url, size: buffer.length });
+  );
+  audit(req, 'media.upload', 'media_assets', id, null, { url, size: buffer.length });
   return ok(res, { media: get('SELECT * FROM media_assets WHERE id=?', id) }, 201);
 });
 

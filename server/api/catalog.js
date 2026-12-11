@@ -7,7 +7,15 @@ import { integrationStatus } from '../services/notify.js';
 
 export const catalogRouter = express.Router();
 
-const MODULES = ['shopping', 'service', 'buy_sell', 'cpa', 'others'];
+/* Module keys are never hard-coded: the Admin can add a module in the control
+   centre, so the public site derives the list from feature_flags + categories. */
+function moduleKeys() {
+  const keys = all('SELECT module_key FROM feature_flags ORDER BY sort_order').map((row) => row.module_key);
+  for (const row of all('SELECT DISTINCT module_key FROM categories')) {
+    if (!keys.includes(row.module_key)) keys.push(row.module_key);
+  }
+  return keys;
+}
 
 function categoryTree(moduleKey) {
   const rows = all(
@@ -54,7 +62,7 @@ catalogRouter.get('/bootstrap', (req, res) => {
     settings: publicSettings(),
     modules,
     integrations: integrationStatus(),
-    categories: Object.fromEntries(MODULES.map((key) => [key, categoryTree(key)])),
+    categories: Object.fromEntries(moduleKeys().map((key) => [key, categoryTree(key)])),
     banners: {
       hero,
       slim_ad: bannerGroup('slim_ad'),
@@ -69,6 +77,19 @@ catalogRouter.get('/bootstrap', (req, res) => {
 });
 
 /** Homepage is fully data-driven so the Admin builder can add/reorder/hide sections. */
+catalogRouter.get('/categories', (req, res) => {
+  const requested = req.query.module ? oneOf(String(req.query.module), moduleKeys(), 'module') : null;
+  const categories = {};
+  for (const key of moduleKeys()) {
+    if (!requested || requested === key) categories[key] = categoryTree(key);
+  }
+  return ok(res, {
+    modules: all('SELECT * FROM feature_flags ORDER BY sort_order'),
+    categories,
+    items: requested ? categories[requested] : Object.values(categories).flat(),
+  });
+});
+
 catalogRouter.get('/home', (req, res) => {
   const sections = all('SELECT * FROM homepage_sections WHERE is_active=1 ORDER BY sort_order');
   const payload = [];
@@ -90,7 +111,7 @@ catalogRouter.get('/home', (req, res) => {
       payload.push({
         ...base,
         modules: all('SELECT * FROM feature_flags WHERE enabled=1 ORDER BY sort_order'),
-        categories: Object.fromEntries(MODULES.map((key) => [key, categoryTree(key)])),
+        categories: Object.fromEntries(moduleKeys().map((key) => [key, categoryTree(key)])),
       });
     } else if (section.section_key === 'popular_services') {
       payload.push({
