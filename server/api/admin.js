@@ -26,6 +26,41 @@ import { config } from '../config.js';
 export const adminRouter = express.Router();
 adminRouter.use(requireAdmin);
 
+/* ------------------------------------------------- first-run admin setup */
+/* A brand-new deployment must be usable before the owner adds hosting secrets:
+   while no admin exists at all, this one-time endpoint creates the super admin.
+   The moment one admin exists it answers 409 and can never mint another
+   privileged account. ADMIN_PHONE / ADMIN_PASSWORD stay the automated route. */
+export const adminSetupRouter = express.Router();
+
+const adminCount = () => get('SELECT COUNT(*) AS c FROM users WHERE is_admin=1').c;
+
+adminSetupRouter.get('/status', (req, res) => ok(res, { needs_setup: adminCount() === 0 }));
+
+adminSetupRouter.post('/', (req, res) => {
+  if (adminCount() > 0) throw new HttpError(409, 'setup_completed');
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) throw new HttpError(400, 'invalid_phone');
+  const password = String(req.body?.password ?? '');
+  const problem = passwordProblem(password);
+  if (problem) throw new HttpError(400, problem);
+  if (get('SELECT 1 AS x FROM users WHERE phone=?', phone)) throw new HttpError(409, 'phone_exists');
+  run(
+    `INSERT INTO users(phone, password_hash, full_name, country, language, status, is_admin, admin_role, user_code)
+     VALUES(?,?,?,?,?,'active',1,'super_admin',?)`,
+    phone,
+    hashPassword(password),
+    str(req.body?.full_name, { max: 120 }) || 'SKP Administrator',
+    'BD',
+    'bn',
+    `SKP-ADMIN-${Date.now().toString(36).toUpperCase()}`
+  );
+  const created = get('SELECT id FROM users WHERE phone=?', phone);
+  run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'buyer')", created.id);
+  audit(req, 'admin.setup', 'users', created.id, null, { phone, admin_role: 'super_admin' });
+  return ok(res, { created: true, phone });
+});
+
 /* ------------------------------------------------------- generic resources */
 
 const BOOL = 'bool';

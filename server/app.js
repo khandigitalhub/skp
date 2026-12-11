@@ -10,7 +10,7 @@ import { onboardingRouter } from './api/onboarding.js';
 import { catalogRouter } from './api/catalog.js';
 import { shoppingRouter } from './api/shopping.js';
 import { marketplaceRouter, trackingRouter } from './api/marketplace.js';
-import { adminRouter } from './api/admin.js';
+import { adminRouter, adminSetupRouter } from './api/admin.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, '..', 'public');
@@ -75,6 +75,7 @@ export function createApp() {
   app.use('/api/mkt', marketplaceRouter);
   app.use('/t', trackingRouter());
   app.use('/api/admin', rateLimit('admin', { limit: 600, windowSeconds: 60 }), adminRouter);
+  app.use('/api/admin-setup', rateLimit('admin_setup', { limit: 20, windowSeconds: 300 }), adminSetupRouter);
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', path: req.originalUrl }));
 
