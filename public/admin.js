@@ -2213,3 +2213,191 @@ boot();
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') document.getElementById('modalRoot')?.replaceChildren();
 });
+
+/* ------------------------------------------------------- location manager */
+/* Divisions, districts, upazilas/thanas and areas are data, not code: an admin
+   adds, renames, reorders and disables them here. The server rejects a wrong
+   parent level or a cycle, so the homepage picker always stays consistent. */
+const LOC_TYPES = ['country', 'division', 'district', 'upazila', 'union', 'area'];
+const LOC_TYPE_LABEL = {
+  country: ['দেশ', 'Country'],
+  division: ['বিভাগ', 'Division'],
+  district: ['জেলা', 'District'],
+  upazila: ['উপজেলা / থানা', 'Upazila / Thana'],
+  union: ['ইউনিয়ন', 'Union'],
+  area: ['এলাকা', 'Area'],
+};
+const LOC_PARENT_OF = { country: null, division: 'country', district: 'division', upazila: 'district', union: 'upazila', area: 'upazila' };
+
+async function renderLocations() {
+  const filter = state.locFilter || {};
+  const params = new URLSearchParams({ limit: '100' });
+  if (filter.q) params.set('q', filter.q);
+  if (filter.type) params.set('type', filter.type);
+  if (filter.is_active === '0' || filter.is_active === '1') params.set('is_active', filter.is_active);
+  const data = await api(`/admin/locations?${params.toString()}`);
+  const items = data.items || [];
+
+  const search = h('input', { type: 'search', placeholder: L('এলাকা বা জেলার নাম…', 'Search an area or district…'), value: filter.q || '' });
+  const typeSelect = h('select', null, h('option', { value: '' }, L('সব স্তর', 'All levels')),
+    ...LOC_TYPES.map((type) => h('option', { value: type }, L(...LOC_TYPE_LABEL[type]))));
+  typeSelect.value = filter.type || '';
+  const activeSelect = h('select', null,
+    h('option', { value: '' }, L('সব', 'All')),
+    h('option', { value: '1' }, L('চালু', 'Active')),
+    h('option', { value: '0' }, L('বন্ধ', 'Disabled')));
+  activeSelect.value = filter.is_active || '';
+
+  const applyFilter = () => {
+    state.locFilter = { q: search.value.trim(), type: typeSelect.value, is_active: activeSelect.value };
+    renderSection();
+  };
+  search.addEventListener('keydown', (event) => { if (event.key === 'Enter') applyFilter(); });
+
+  const rows = items.map((row) => h('tr', null,
+    h('td', null,
+      h('div', null, L(row.name_bn, row.name_en)),
+      h('div', { class: 'muted small mono' }, row.slug || row.code || '—')),
+    h('td', { class: 'small' }, L(...(LOC_TYPE_LABEL[row.type] || [row.type, row.type]))),
+    h('td', { class: 'small' }, row.parent_id ? `${row.parent_label || ''}` : L('মূল', 'Root')),
+    h('td', { class: 'small' }, row.path_bn || '—'),
+    h('td', { class: 'mono small' }, `${row.sort_order ?? 0} · ${row.child_count || 0}`),
+    h('td', null, row.is_active
+      ? h('span', { class: 'pill active' }, L('চালু', 'active'))
+      : h('span', { class: 'pill' }, L('বন্ধ', 'off'))),
+    h('td', null, h('div', { class: 'actions' },
+      h('button', { class: 'btn subtle sm', type: 'button', onclick: () => locationEditor(row) }, L('সম্পাদনা', 'Edit')),
+      h('button', {
+        class: 'btn subtle sm', type: 'button',
+        onclick: async () => {
+          await api(`/admin/locations/${encodeURIComponent(row.id)}`, { method: 'PATCH', body: { is_active: row.is_active ? 0 : 1 } });
+          toast(L('অবস্থা পরিবর্তন হয়েছে', 'Status updated'));
+          renderSection();
+        },
+      }, row.is_active ? L('বন্ধ করুন', 'Disable') : L('চালু করুন', 'Enable')),
+      h('button', {
+        class: 'btn subtle sm', type: 'button',
+        onclick: () => confirmAction(L('এই এলাকাটি মুছে ফেলবেন?', 'Delete this location?'), async () => {
+          try {
+            await api(`/admin/locations/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
+            toast(L('মুছে ফেলা হয়েছে', 'Deleted'));
+            renderSection();
+          } catch (error) {
+            toast(error.data?.error === 'has_children'
+              ? L('আগে এর অধীনস্থ এলাকা সরান', 'Remove its child locations first')
+              : L('মুছে ফেলা যায়নি', 'Could not delete'), 'error');
+          }
+        }),
+      }, L('মুছুন', 'Delete'))
+    ))
+  ));
+
+  return [
+    card([L('লোকেশন ম্যানেজমেন্ট', 'Location management'),
+      L('বিভাগ, জেলা, উপজেলা/থানা ও এলাকা যোগ, সম্পাদনা, ক্রম ও চালু/বন্ধ', 'Add, edit, reorder and enable divisions, districts, upazilas and areas')],
+      h('div', { class: 'row', style: 'gap:.4rem;flex-wrap:wrap;margin-bottom:.7rem' }, search, typeSelect, activeSelect,
+        h('button', { class: 'btn subtle sm', type: 'button', onclick: applyFilter }, L('খুঁজুন', 'Search'))),
+      items.length
+        ? table([L('নাম', 'Name'), L('স্তর', 'Level'), L('প্যারেন্ট', 'Parent'), L('পূর্ণ পথ', 'Full path'), L('ক্রম · সন্তান', 'Order · children'), L('অবস্থা', 'Status'), ''], rows)
+        : empty(L('কোনো এলাকা পাওয়া যায়নি', 'No location found')),
+      h('div', { class: 'row', style: 'margin-top:.7rem;gap:.4rem;flex-wrap:wrap' },
+        h('button', { class: 'btn', type: 'button', onclick: () => locationEditor(null) }, L('নতুন এলাকা যোগ করুন', 'Add a location')),
+        h('button', { class: 'btn subtle', type: 'button', onclick: () => { state.locFilter = {}; renderSection(); } }, L('ফিল্টার মুছুন', 'Clear filters')))
+    ),
+  ];
+}
+
+function locationEditor(row) {
+  const editing = Boolean(row && row.id);
+  const current = row || { type: 'division', parent_id: null, is_active: 1, sort_order: 0 };
+  let parentOptions = [];
+
+  const typeSelect = h('select', null, ...LOC_TYPES.map((type) => h('option', { value: type }, L(...LOC_TYPE_LABEL[type]))));
+  typeSelect.value = current.type;
+  const parentSelect = h('select', null);
+  const nameBn = h('input', { value: current.name_bn || '', required: true });
+  const nameEn = h('input', { value: current.name_en || '', required: true });
+  const codeInput = h('input', { value: current.code || '' });
+  const latInput = h('input', { type: 'number', step: 'any', value: current.lat ?? '' });
+  const lngInput = h('input', { type: 'number', step: 'any', value: current.lng ?? '' });
+  const sortInput = h('input', { type: 'number', value: current.sort_order ?? 0 });
+  const activeInput = h('input', { type: 'checkbox' });
+  activeInput.checked = Boolean(current.is_active);
+
+  const fillParents = async () => {
+    const need = LOC_PARENT_OF[typeSelect.value];
+    if (!need) {
+      parentSelect.disabled = true;
+      parentSelect.replaceChildren(h('option', { value: '' }, L('প্রযোজ্য নয়', 'Not applicable')));
+      return;
+    }
+    parentSelect.disabled = false;
+    const data = await api(`/admin/locations?type=${need}&limit=100`);
+    parentOptions = (data.items || []).filter((item) => item.id !== current.id);
+    parentSelect.replaceChildren(h('option', { value: '' }, L('প্যারেন্ট নির্বাচন করুন', 'Select parent')),
+      ...parentOptions.map((item) => h('option', { value: item.id }, `${item.name_bn} — ${item.name_en}`)));
+    if (current.parent_id) parentSelect.value = current.parent_id;
+  };
+  typeSelect.addEventListener('change', () => { current.parent_id = null; fillParents(); });
+
+  const overlay = h('div', { style: 'position:fixed;inset:0;background:rgba(9,20,38,.45);display:grid;place-items:center;padding:1rem;z-index:120' });
+  const panel = h('div', {
+    style: 'background:#fff;border-radius:16px;padding:1rem;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(9,20,38,.3)',
+    role: 'dialog', 'aria-modal': 'true',
+  });
+  const close = () => overlay.remove();
+  const save = h('button', { class: 'btn', type: 'button' }, editing ? L('আপডেট করুন', 'Update') : L('যোগ করুন', 'Add'));
+
+  save.addEventListener('click', async () => {
+    const body = {
+      type: typeSelect.value,
+      parent_id: parentSelect.disabled ? null : parentSelect.value || null,
+      name_bn: nameBn.value.trim(),
+      name_en: nameEn.value.trim(),
+      code: codeInput.value.trim(),
+      lat: latInput.value,
+      lng: lngInput.value,
+      sort_order: Number(sortInput.value) || 0,
+      is_active: activeInput.checked,
+    };
+    if (!body.name_bn || !body.name_en) { toast(L('বাংলা ও ইংরেজি নাম দিন', 'Both names are required'), 'error'); return; }
+    try {
+      if (editing) await api(`/admin/locations/${encodeURIComponent(current.id)}`, { method: 'PATCH', body });
+      else await api('/admin/locations', { method: 'POST', body });
+      toast(L('সংরক্ষণ হয়েছে', 'Saved'));
+      close();
+      renderSection();
+    } catch (error) {
+      const map = {
+        parent_type_mismatch: L('প্যারেন্টের স্তর মিলছে না', 'Parent level does not match'),
+        parent_required: L('প্যারেন্ট নির্বাচন করুন', 'Select a parent'),
+        parent_cycle: L('নিজের অধীনে সরানো যাবে না', 'Cannot move under itself'),
+        parent_not_found: L('প্যারেন্ট পাওয়া যায়নি', 'Parent not found'),
+      };
+      toast(map[error.data?.error] || L('সংরক্ষণ ব্যর্থ হয়েছে', 'Could not save'), 'error');
+    }
+  });
+
+  panel.append(
+    h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-bottom:.6rem' },
+      h('h3', { style: 'margin:0' }, editing ? L('এলাকা সম্পাদনা', 'Edit location') : L('নতুন এলাকা', 'New location')),
+      h('button', { class: 'btn subtle sm', type: 'button', onclick: close }, '✕')),
+    h('div', { class: 'form-grid', style: 'display:grid;gap:.6rem' },
+      h('label', { class: 'field' }, h('span', null, L('স্তর', 'Level')), typeSelect),
+      h('label', { class: 'field' }, h('span', null, L('প্যারেন্ট', 'Parent')), parentSelect),
+      h('label', { class: 'field' }, h('span', null, L('নাম (বাংলা)', 'Name (Bangla)')), nameBn),
+      h('label', { class: 'field' }, h('span', null, L('Name (English)', 'Name (English)')), nameEn),
+      h('label', { class: 'field' }, h('span', null, L('কোড', 'Code')), codeInput),
+      h('label', { class: 'field' }, h('span', null, L('ক্রম', 'Order')), sortInput),
+      h('label', { class: 'field' }, h('span', null, L('Latitude', 'Latitude')), latInput),
+      h('label', { class: 'field' }, h('span', null, L('Longitude', 'Longitude')), lngInput),
+      h('label', { class: 'field row', style: 'align-items:center;gap:.4rem' }, activeInput, h('span', null, L('চালু', 'Active')))
+    ),
+    h('div', { class: 'row', style: 'margin-top:.8rem;gap:.4rem' },
+      save, h('button', { class: 'btn subtle', type: 'button', onclick: close }, L('বাতিল', 'Cancel')))
+  );
+  overlay.append(panel);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  document.body.append(overlay);
+  fillParents().catch(() => {});
+}
