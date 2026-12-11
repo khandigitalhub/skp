@@ -61,6 +61,97 @@ adminSetupRouter.post('/', (req, res) => {
   return ok(res, { created: true, phone });
 });
 
+/* Owner recovery. A half-finished setup (or a database that was replaced on
+   redeploy) used to leave the console unusable with no way back in. When
+   ADMIN_BOOTSTRAP_SECRET is set in Settings, the owner can (re)claim the super
+   admin account from /shahin28. There is no default or hardcoded password, and
+   without the secret this route stays disabled. */
+adminSetupRouter.post('/reset', (req, res) => {
+  const secret = String(config.adminBootstrapSecret || '');
+  if (!secret) throw new HttpError(503, 'reset_not_configured');
+  const provided = String(req.body?.secret ?? req.get('x-admin-setup-secret') ?? '');
+  const given = Buffer.from(provided);
+  const expected = Buffer.from(secret);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    throw new HttpError(403, 'invalid_secret');
+  }
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) throw new HttpError(400, 'invalid_phone');
+  const password = String(req.body?.password ?? '');
+  const problem = passwordProblem(password);
+  if (problem) throw new HttpError(400, problem);
+
+  const existing = get('SELECT id FROM users WHERE phone=?', phone);
+  let userId;
+  if (existing) {
+    run(
+      `UPDATE users SET password_hash=?, is_admin=1, admin_role='super_admin', status='active',
+         must_change_password=0, updated_at=datetime('now') WHERE id=?`,
+      hashPassword(password),
+      existing.id
+    );
+    userId = existing.id;
+  } else {
+    run(
+      `INSERT INTO users(phone, password_hash, full_name, country, language, status, is_admin, admin_role, user_code)
+       VALUES(?,?,?,'BD','bn','active',1,'super_admin',?)`,
+      phone,
+      hashPassword(password),
+      str(req.body?.full_name, { max: 120 }) || 'SKP Administrator',
+      `SKP-ADMIN-${Date.now().toString(36).toUpperCase()}`
+    );
+    userId = get('SELECT id FROM users WHERE phone=?', phone).id;
+  }
+  run("INSERT OR IGNORE INTO user_roles(user_id, role_key) VALUES(?, 'buyer')", userId);
+  // Force a fresh login everywhere after a credential reset.
+  run('DELETE FROM sessions WHERE user_id=?', userId);
+  audit(req, 'admin.reset', 'users', userId, null, { phone, admin_role: 'super_admin' });
+  return ok(res, { reset: true, phone });
+});
+
+/* ------------------------------------------------------ demo content purge */
+/* The owner asked to be able to remove seeded demo rows once real content
+   exists. Rows referenced by real orders cannot be deleted, so those are
+   deactivated instead of breaking history. */
+adminRouter.post('/demo/purge', requirePermission('content'), (req, res) => {
+  const tables = all("SELECT name FROM sqlite_master WHERE type='table'")
+    .map((row) => row.name)
+    .filter((name) => name !== 'sqlite_sequence')
+    .filter((name) => all(`PRAGMA table_info(${name})`).some((col) => col.name === 'is_demo'));
+  const deleted = {};
+  const deactivated = {};
+  const failed = {};
+  for (const table of tables) {
+    try {
+      deleted[table] = run(`DELETE FROM ${table} WHERE is_demo=1`).changes;
+    } catch {
+      const hasActive = all(`PRAGMA table_info(${table})`).some((col) => col.name === 'is_active');
+      try {
+        deactivated[table] = hasActive
+          ? run(`UPDATE ${table} SET is_active=0 WHERE is_demo=1`).changes
+          : 0;
+      } catch (error) {
+        failed[table] = error.message;
+      }
+    }
+  }
+  run(
+    `INSERT INTO site_settings(setting_key,setting_value,is_public,updated_at)
+     VALUES('commerce','{}',1,datetime('now'))
+     ON CONFLICT(setting_key) DO NOTHING`
+  );
+  const commerce = get("SELECT setting_value FROM site_settings WHERE setting_key='commerce'");
+  if (commerce) {
+    const value = parseJsonField(commerce.setting_value, {});
+    run(
+      "UPDATE site_settings SET setting_value=?, updated_at=datetime('now') WHERE setting_key='commerce'",
+      JSON.stringify({ ...value, demo_visible: false })
+    );
+  }
+  audit(req, 'demo.purge', 'site_settings', 'demo_visible', null, { deleted, deactivated });
+  return ok(res, { deleted, deactivated, failed, demo_visible: false });
+});
+
 /* ------------------------------------------------------- generic resources */
 
 const BOOL = 'bool';
