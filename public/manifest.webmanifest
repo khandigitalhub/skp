@@ -1,0 +1,25 @@
+{
+  "name": "SKP — Shahin Khan Platform",
+  "short_name": "SKP",
+  "description": "Shopping, Service, Buy & Sell এবং CPA Marketing এক প্ল্যাটফর্মে। Together We Grow...",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5fb",
+  "theme_color": "#103b9b",
+  "lang": "bn",
+  "dir": "ltr",
+  "categories": ["shopping", "business", "productivity"],
+  "icons": [
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" },
+    { "src": "/assets/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Shopping", "url": "/shopping" },
+    { "name": "Service", "url": "/service" },
+    { "name": "Buy & Sell", "url": "/buy-sell" },
+    { "name": "Wallet", "url": "/wallet" }
+  ]
+}
