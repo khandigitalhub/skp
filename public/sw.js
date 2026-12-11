@@ -1,7 +1,9 @@
-/* SKP service worker — app-shell caching only.
-   Never caches API responses, uploads or the admin console so data stays fresh. */
+/* SKP service worker — app shell caching with a network-first strategy.
+   Network-first is deliberate: an outdated app.js in the cache previously kept
+   serving an old, broken homepage to users after a fix was deployed. API
+   responses, uploads and the admin console are never cached. */
 
-const CACHE = 'skp-shell-v1';
+const CACHE = 'skp-shell-v3';
 const SHELL = [
   '/',
   '/styles.css',
@@ -13,7 +15,10 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(SHELL).catch(() => undefined))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -29,47 +34,34 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (
-    url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/uploads/') ||
-    url.pathname.startsWith('/t/') ||
-    url.pathname === '/admin.html' ||
-    url.pathname.startsWith('/shahin28') ||
-    url.pathname === '/admin.js' ||
-    url.pathname === '/admin.css'
-  ) {
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/') || url.pathname.startsWith('/shahin28')) {
     return;
   }
 
-  // Navigations: network first, fall back to the cached shell when offline.
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('/', copy)).catch(() => {});
-          return response;
-        })
-        .catch(() => caches.match('/'))
-    );
-    return;
-  }
+  const isShell =
+    SHELL.includes(url.pathname) ||
+    url.pathname.startsWith('/assets/') ||
+    request.mode === 'navigate';
+
+  if (!isShell) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-          }
-          return response;
+    fetch(request)
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+        }
+        return response;
+      })
+      .catch(() =>
+        caches.match(request).then((cached) => {
+          if (cached) return cached;
+          if (request.mode === 'navigate') return caches.match('/');
+          return Response.error();
         })
-        .catch(() => cached);
-      return cached || network;
-    })
+      )
   );
 });
