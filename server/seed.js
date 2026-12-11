@@ -564,13 +564,34 @@ function seedDemoContent() {
     ['Cotton Panjabi', 'Comfortable cotton panjabi for men', 189000, 139000, 40, 'fashion', '/assets/product-panjabi.svg'],
     ['Office Laptop 14"', 'Thin laptop for study and office work', 6250000, 5790000, 7, 'computer-laptop', '/assets/product-laptop.svg'],
   ];
+  /* A demo shop gives the homepage "featured businesses" and area-based
+     shopping something real to filter. Coverage lists where it delivers. */
+  let demoShopId = get("SELECT id FROM shops WHERE slug='skp-demo-store'")?.id || null;
+  if (!demoShopId && dhakaArea) {
+    run(
+      `INSERT INTO shops(owner_id,name,slug,description,address,status,location_id,coverage,lat,lng)
+       VALUES(?,?,?,?,?, 'active', ?,?,?,?)`,
+      demoOwner.id,
+      'SKP Demo Store',
+      'skp-demo-store',
+      'Demo store used to demonstrate area-based shopping and delivery coverage.',
+      'Mohammadpur, Dhaka',
+      dhakaArea.id,
+      JSON.stringify([dhakaArea.id, dhakaDistrict?.id, ctgDistrict?.id].filter(Boolean)),
+      dhakaArea.lat,
+      dhakaArea.lng
+    );
+    demoShopId = get("SELECT id FROM shops WHERE slug='skp-demo-store'").id;
+  }
+
   for (const [title, desc, price, sale, stock, slug, image] of demoProducts) {
     run(
-      `INSERT INTO products(title,description,category_id,price,sale_price,stock_qty,image_url,images,status,is_demo,is_featured,rating,rating_count,delivery_fee)
-       VALUES(?,?,?,?,?,?,?,?, 'active', 1, 1, 4.5, 12, 6000)`,
+      `INSERT INTO products(title,description,category_id,shop_id,price,sale_price,stock_qty,image_url,images,status,is_demo,is_featured,rating,rating_count,delivery_fee)
+       VALUES(?,?,?,?,?,?,?,?,?, 'active', 1, 1, 4.5, 12, 6000)`,
       title,
       desc,
       cat('shopping', slug),
+      demoShopId,
       price,
       sale,
       stock,
@@ -585,17 +606,26 @@ function seedDemoContent() {
     ['Deep home cleaning', 'Kitchen, bathroom and floor deep cleaning for apartments.', 250000, 'cleaning', '/assets/service-cleaning.svg'],
     ['Plumbing repair', 'Leak repair, tap replacement and pipe fitting.', 60000, 'plumbing', '/assets/service-plumbing.svg'],
   ];
+  let demoServiceIndex = 0;
   for (const [title, desc, price, slug, image] of demoServices) {
+    // Alternate areas so the area filter visibly changes the service list.
+    const serviceLoc = demoServiceIndex % 2 === 0 ? dhakaArea || dhakaDistrict : ctgDistrict || dhakaArea || dhakaDistrict;
+    demoServiceIndex += 1;
+    const serviceCoverage = [serviceLoc?.id, dhakaDistrict?.id, ctgDistrict?.id].filter(Boolean);
     run(
-      `INSERT INTO services(provider_id,title,description,starting_price,category_id,image_url,images,status,is_demo,rating,rating_count)
-       VALUES(?,?,?,?,?,?,?, 'active', 1, 4.6, 9)`,
+      `INSERT INTO services(provider_id,title,description,starting_price,category_id,image_url,images,location_id,coverage,lat,lng,status,is_demo,rating,rating_count)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?, 'active', 1, 4.6, 9)`,
       demoOwner.id,
       title,
       desc,
       price,
       cat('service', slug),
       image,
-      JSON.stringify([image])
+      JSON.stringify([image]),
+      serviceLoc?.id || null,
+      JSON.stringify(serviceCoverage),
+      serviceLoc?.lat || null,
+      serviceLoc?.lng || null
     );
   }
 
@@ -606,8 +636,8 @@ function seedDemoContent() {
   ];
   demoListings.forEach(([title, desc, price, slug, condition], index) => {
     run(
-      `INSERT INTO listings(listing_no,owner_id,category_id,title,description,condition,asking_price,location,images,status,is_demo)
-       VALUES(?,?,?,?,?,?,?,?,?, 'active', 1)`,
+      `INSERT INTO listings(listing_no,owner_id,category_id,title,description,condition,asking_price,location,location_id,lat,lng,images,status,is_demo)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'active', 1)`,
       `DEMO-${1001 + index}`,
       demoOwner.id,
       cat('buy_sell', slug),
@@ -615,7 +645,10 @@ function seedDemoContent() {
       desc,
       condition,
       price,
-      JSON.stringify({ city: 'Dhaka', area: 'Mirpur' }),
+      JSON.stringify({ city: 'Dhaka', area: 'Mohammadpur' }),
+      index === 2 ? ctgDistrict?.id || dhakaArea?.id || null : dhakaArea?.id || null,
+      index === 2 ? ctgDistrict?.lat || null : dhakaArea?.lat || null,
+      index === 2 ? ctgDistrict?.lng || null : dhakaArea?.lng || null,
       '[]'
     );
   });
