@@ -1,0 +1,22 @@
+{
+  "name": "skp-shahin-khan-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SKP — Shahin Khan Platform. Multi-module marketplace (Shopping, Service, Buy & Sell, CPA Marketing) with a no-code Admin Control Center.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "migrate": "node server/migrate.js",
+    "seed": "node server/seed.js",
+    "test": "node --test tests/",
+    "export": "bash scripts/export-zip.sh"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "express": "^4.21.2"
+  }
+}
