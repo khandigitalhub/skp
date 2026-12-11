@@ -129,7 +129,7 @@ test('admin overview aggregates real counts and integration status', async () =>
   assert.equal(res.status, 200, res.text);
   assert.ok(res.json.counts.users >= 2, 'admin and buyer exist');
   assert.ok(Array.isArray(res.json.modules));
-  assert.ok(res.json.settings.site.name);
+  assert.ok(res.json.settings.site.brand?.name || res.json.settings.site.name);
   assert.ok(res.json.integrations, 'integration status present');
 });
 

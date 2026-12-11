@@ -286,7 +286,7 @@ adminRouter.get('/overview', (req, res) => {
     pending_applications: get("SELECT COUNT(*) AS c FROM role_applications WHERE status='pending'").c,
     pending_listings: get("SELECT COUNT(*) AS c FROM listings WHERE status='pending'").c,
     pending_withdrawals: get("SELECT COUNT(*) AS c FROM withdrawals WHERE status='pending'").c,
-    open_tickets: get("SELECT COUNT(*) AS c FROM support_tickets WHERE status IN ('open','in_progress')").c,
+    open_tickets: get("SELECT COUNT(*) AS c FROM support_tickets WHERE status IN ('open','pending','answered')").c,
     reports: get("SELECT COUNT(*) AS c FROM reports WHERE status='open'").c,
   };
   const modules = all('SELECT * FROM feature_flags ORDER BY sort_order');
@@ -887,7 +887,7 @@ adminRouter.post('/support/:id/reply', requirePermission('support'), (req, res) 
   if (!ticket) throw new HttpError(404, 'ticket_not_found');
   const body = str(req.body?.body, { max: 4000, field: 'body', required: true });
   run('INSERT INTO support_messages(ticket_id, sender_id, is_staff, body) VALUES(?,?,1,?)', ticket.id, req.user.id, body);
-  run("UPDATE support_tickets SET status='in_progress', assigned_to=?, updated_at=datetime('now') WHERE id=?", req.user.id, ticket.id);
+  run("UPDATE support_tickets SET status='answered', assigned_to=?, updated_at=datetime('now') WHERE id=?", req.user.id, ticket.id);
   notify(ticket.user_id, {
     titleEn: 'Support replied',
     titleBn: 'সাপোর্ট উত্তর দিয়েছে',
@@ -900,7 +900,7 @@ adminRouter.post('/support/:id/reply', requirePermission('support'), (req, res) 
 });
 
 adminRouter.post('/support/:id/status', requirePermission('support'), (req, res) => {
-  const status = oneOf(req.body?.status, ['open', 'in_progress', 'resolved', 'closed'], 'status');
+  const status = oneOf(req.body?.status, ['open', 'answered', 'resolved', 'closed'], 'status');
   run("UPDATE support_tickets SET status=?, updated_at=datetime('now') WHERE id=?", status, req.params.id);
   audit(req, 'ticket.status', 'support_tickets', req.params.id, null, { status });
   return ok(res, { status });

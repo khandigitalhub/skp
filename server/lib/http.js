@@ -61,6 +61,15 @@ export function publicSettings() {
       out[row.setting_key] = null;
     }
   }
+  /* The console edits the `site` section while the public pages read the flat
+     `brand`/`contact`/`social`/`seo` keys, so keep them in sync: a save in the
+     Admin Panel is visible on the website without any code change. */
+  if (out.site && typeof out.site === 'object') {
+    for (const field of ['brand', 'contact', 'social', 'seo']) {
+      const entry = out.site[field];
+      if (entry && typeof entry === 'object') out[field] = { ...(out[field] || {}), ...entry };
+    }
+  }
   return out;
 }
 
