@@ -253,6 +253,10 @@ const RESOURCES = {
     order: 'sort_order ASC',
     permission: 'finance',
     columns: {
+      /* method_key is the primary key and has no database default, so it must be
+         part of the payload: without it every create failed the NOT NULL
+         constraint and the panel showed an opaque server_error. */
+      method_key: { type: TEXT, max: 40, required: true },
       label_en: { type: TEXT, max: 80, required: true },
       label_bn: { type: TEXT, max: 80, required: true },
       instructions_en: { type: TEXT, max: 500 },
@@ -324,6 +328,9 @@ function coerceColumns(spec, body, { partial = false } = {}) {
       if (def.required && !partial) throw new HttpError(400, 'field_required', { field: column });
       if (raw === null) out[column] = null;
       continue;
+    }
+    if (def.choices && !def.choices.includes(String(raw))) {
+      throw new HttpError(400, 'invalid_value', { field: column, allowed: def.choices });
     }
     if (def.type === BOOL) out[column] = raw ? 1 : 0;
     else if (def.type === INT) out[column] = intOr(raw, 0, { min: def.min ?? -1000000000, max: def.max ?? 1000000000 });
@@ -1081,13 +1088,14 @@ adminRouter.post('/media', requirePermission('content'), (req, res) => {
   const url = `/uploads/${name}`;
   const id = crypto.randomBytes(16).toString('hex');
   run(
-    'INSERT INTO media_assets(id, owner_id, url, mime_type, size_bytes, visibility) VALUES(?,?,?,?,?,?)',
+    'INSERT INTO media_assets(id, owner_id, url, mime_type, size_bytes, visibility, data) VALUES(?,?,?,?,?,?,?)',
     id,
     req.user.id,
     url,
     match[1],
     buffer.length,
-    'public'
+    'public',
+    buffer
   );
   audit(req, 'media.upload', 'media_assets', id, null, { url, size: buffer.length });
   return ok(res, { media: get('SELECT * FROM media_assets WHERE id=?', id) }, 201);
